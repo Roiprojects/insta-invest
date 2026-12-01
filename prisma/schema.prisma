@@ -1,0 +1,351 @@
+// prisma/schema.prisma
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum RequestStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  PROCESSING
+  PAID
+  REJECTED
+  FAILED
+}
+
+enum LedgerType {
+  CREDIT_DEPOSIT
+  CREDIT_EARNINGS
+  DEBIT_WITHDRAWAL
+  INVESTMENT_TRANSFER
+  INVESTMENT_RETURN
+  ADMIN_ADJUSTMENT_CREDIT
+  ADMIN_ADJUSTMENT_DEBIT
+  REFUND
+}
+
+model User {
+  id           String        @id @default(uuid())
+  uniqueId     String?       @unique
+  email        String        @unique
+  phone        String?       @unique
+  fullName     String
+  passwordHash String?
+  role         Role          @default(USER)
+  isActive     Boolean       @default(true)
+  isSuspended  Boolean       @default(false)
+  suspendReason String?
+  emailVerified Boolean      @default(true)
+  kycStatus    RequestStatus @default(PENDING)
+  avatarUrl    String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  wallet             Wallet?
+  ledgerEntries      LedgerEntry[]       @relation("UserLedgerEntries")
+  performedEntries   LedgerEntry[]       @relation("AdminPerformedEntries")
+  depositRequests    DepositRequest[]    @relation("UserDepositRequests")
+  verifiedDeposits   DepositRequest[]    @relation("AdminVerifiedDeposits")
+  withdrawalRequests WithdrawalRequest[] @relation("UserWithdrawalRequests")
+  processedPayouts   WithdrawalRequest[] @relation("AdminProcessedPayouts")
+  earningsLogs       DailyEarningsLog[]
+  auditLogs          AuditLog[]          @relation("UserAuditLogs")
+  investments        Investment[]
+  bankAccounts       BankAccount[]
+  kycDocument        KycDocument?
+  notifications      Notification[]
+  supportTickets     SupportTicket[]
+
+  @@map("users")
+}
+
+model EmailOtp {
+  id        String   @id @default(uuid())
+  email     String
+  otp       String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@map("email_otps")
+}
+
+model Wallet {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  balance        Decimal  @default(0.00) @db.Decimal(15, 2)
+  heldBalance    Decimal  @default(0.00) @db.Decimal(15, 2)
+  totalCredited  Decimal  @default(0.00) @db.Decimal(15, 2)
+  totalEarnings  Decimal  @default(0.00) @db.Decimal(15, 2)
+  totalWithdrawn Decimal  @default(0.00) @db.Decimal(15, 2)
+  updatedAt      DateTime @updatedAt
+
+  ledgerEntries LedgerEntry[]
+
+  @@map("wallets")
+}
+
+model Investment {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  principal       Decimal  @db.Decimal(15, 2)
+  accruedEarnings Decimal  @default(0.00) @db.Decimal(15, 2)
+  dailyRate       Decimal  @default(0.150) @db.Decimal(5, 3)
+  status          String   @default("ACTIVE") // ACTIVE, REDEEMED
+  startDate       DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  accruals InvestmentAccrual[]
+
+  @@index([userId])
+  @@map("investments")
+}
+
+model InvestmentAccrual {
+  id               String     @id @default(uuid())
+  investmentId     String
+  investment       Investment @relation(fields: [investmentId], references: [id], onDelete: Restrict)
+  userId           String
+  date             DateTime   @db.Date
+  dailyRate        Decimal    @db.Decimal(5, 3)
+  interestAmount   Decimal    @db.Decimal(15, 2)
+  principalAtStart Decimal    @db.Decimal(15, 2)
+  createdAt        DateTime   @default(now())
+
+  @@unique([investmentId, date])
+  @@index([userId, date])
+  @@map("investment_accruals")
+}
+
+model InterestRate {
+  id            String   @id @default(uuid())
+  rate          Decimal  @db.Decimal(5, 3)
+  effectiveDate DateTime
+  reason        String
+  updatedBy     String
+  createdAt     DateTime @default(now())
+
+  @@map("interest_rates")
+}
+
+model LedgerEntry {
+  id            String     @id @default(uuid())
+  walletId      String
+  wallet        Wallet     @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  userId        String
+  user          User       @relation("UserLedgerEntries", fields: [userId], references: [id], onDelete: Restrict)
+  type          LedgerType
+  amount        Decimal    @db.Decimal(15, 2)
+  balanceBefore Decimal    @db.Decimal(15, 2)
+  balanceAfter  Decimal    @db.Decimal(15, 2)
+  referenceId   String?
+  performedById String?
+  performedBy   User?      @relation("AdminPerformedEntries", fields: [performedById], references: [id], onDelete: SetNull)
+  remarks       String?
+  createdAt     DateTime   @default(now())
+
+  @@index([userId, createdAt])
+  @@index([walletId])
+  @@map("ledger_entries")
+}
+
+model DepositRequest {
+  id              String        @id @default(uuid())
+  userId          String
+  user            User          @relation("UserDepositRequests", fields: [userId], references: [id], onDelete: Restrict)
+  amount          Decimal       @db.Decimal(15, 2)
+  utrNumber       String        @unique
+  proofImageUrl   String
+  paymentMethod   String        @default("UPI")
+  status          RequestStatus @default(PENDING)
+  verifiedById    String?
+  verifiedBy      User?         @relation("AdminVerifiedDeposits", fields: [verifiedById], references: [id], onDelete: SetNull)
+  verifiedAt      DateTime?
+  rejectionReason String?
+  adminRemarks    String?
+  createdAt       DateTime      @default(now())
+
+  @@index([userId])
+  @@index([status])
+  @@map("deposit_requests")
+}
+
+model WithdrawalRequest {
+  id              String        @id @default(uuid())
+  userId          String
+  user            User          @relation("UserWithdrawalRequests", fields: [userId], references: [id], onDelete: Restrict)
+  amount          Decimal       @db.Decimal(15, 2)
+  payoutMethod    String        @default("BANK_TRANSFER")
+  payoutDetails   String        // JSON stringified details
+  status          RequestStatus @default(PENDING)
+  processedById   String?
+  processedBy     User?         @relation("AdminProcessedPayouts", fields: [processedById], references: [id], onDelete: SetNull)
+  payoutReference String?
+  payoutProofUrl  String?
+  processedAt     DateTime?
+  rejectionReason String?
+  adminRemarks    String?
+  createdAt       DateTime      @default(now())
+
+  @@index([userId])
+  @@index([status])
+  @@map("withdrawal_requests")
+}
+
+model BankAccount {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  accountHolder String
+  bankName      String
+  accountNumber String
+  ifsc          String
+  accountType   String   @default("Savings")
+  isVerified    Boolean  @default(true)
+  isPrimary     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([userId])
+  @@map("bank_accounts")
+}
+
+model KycDocument {
+  id              String        @id @default(uuid())
+  userId          String        @unique
+  user            User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  fullName        String
+  dob             String?
+  panNumber       String?
+  aadhaarMasked   String?
+  idProofUrl      String?
+  addressProofUrl String?
+  status          RequestStatus @default(PENDING)
+  adminRemarks    String?
+  verifiedById    String?
+  verifiedAt      DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@map("kyc_documents")
+}
+
+model NewsArticle {
+  id          String   @id @default(uuid())
+  title       String
+  summary     String
+  content     String
+  category    String   @default("Markets")
+  imageUrl    String
+  source      String
+  sourceUrl   String?
+  isPinned    Boolean  @default(false)
+  isPublished Boolean  @default(true)
+  publishedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([category])
+  @@index([isPublished])
+  @@map("news_articles")
+}
+
+model SupportTicket {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  subject      String
+  category     String   @default("General")
+  priority     String   @default("MEDIUM")
+  status       String   @default("OPEN")
+  messagesJson String   @default("[]")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+  @@map("support_tickets")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  title     String
+  message   String
+  type      String   @default("INFO")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("notifications")
+}
+
+model PaymentMethod {
+  id              String   @id @default(uuid())
+  upiId           String
+  beneficiaryName String
+  qrImageUrl      String
+  instructions    String?
+  minAmount       Decimal  @default(500.00) @db.Decimal(15, 2)
+  maxAmount       Decimal  @default(500000.00) @db.Decimal(15, 2)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("payment_methods")
+}
+
+model DailyEarningsLog {
+  id               String   @id @default(uuid())
+  date             DateTime @db.Date
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  ratePercent      Decimal  @db.Decimal(5, 3)
+  principalBalance Decimal  @db.Decimal(15, 2)
+  amountCredited   Decimal  @db.Decimal(15, 2)
+  createdAt        DateTime @default(now())
+
+  @@unique([userId, date])
+  @@index([date])
+  @@map("daily_earnings_logs")
+}
+
+model SystemSetting {
+  key         String   @id
+  value       String
+  description String?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  actorId      String?
+  actor        User?    @relation("UserAuditLogs", fields: [actorId], references: [id], onDelete: SetNull)
+  action       String
+  targetEntity String?
+  targetId     String?
+  metadata     String?
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+
+  @@index([actorId])
+  @@index([action])
+  @@map("audit_logs")
+}
