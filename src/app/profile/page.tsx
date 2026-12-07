@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import UserAppShell from "@/components/layout/UserAppShell";
 import { StatusBadge, KycBadge } from "@/components/ui";
+import BankNameAutocomplete from "@/components/common/BankNameAutocomplete";
 import {
   ShieldCheck,
   Building2,
@@ -76,6 +77,7 @@ function AccountContent() {
 
   // Add Bank state
   const [bankName, setBankName] = useState("");
+  const [ifscHint, setIfscHint] = useState("HDFC0000060");
   const [accNum, setAccNum] = useState("");
   const [ifsc, setIfsc] = useState("");
   const [bankSubmitting, setBankSubmitting] = useState(false);
@@ -625,13 +627,17 @@ function AccountContent() {
                         <label className="block text-xs font-semibold text-[#374151] mb-1">
                           Bank Name
                         </label>
-                        <input
-                          type="text"
+                        <BankNameAutocomplete
                           value={bankName}
-                          onChange={(e) => setBankName(e.target.value)}
-                          placeholder="e.g. HDFC Bank"
-                          className="w-full h-10 px-3 rounded-xl border border-[#D1D5DB] focus:border-[#00875F] focus:outline-none text-sm"
-                          required
+                          onChange={(name, bank) => {
+                            setBankName(name);
+                            if (bank) {
+                              setIfscHint(`${bank.ifscPrefix}0001234`);
+                              if (!ifsc.trim()) {
+                                setIfsc(`${bank.ifscPrefix}0`);
+                              }
+                            }
+                          }}
                         />
                       </div>
 
@@ -645,7 +651,7 @@ function AccountContent() {
                           value={accNum}
                           onChange={(e) => setAccNum(e.target.value.replace(/\D/g, ""))}
                           placeholder="Enter account number"
-                          className="w-full h-10 px-3 rounded-xl border border-[#D1D5DB] focus:border-[#00875F] focus:outline-none text-sm font-mono"
+                          className="w-full h-10 px-3 rounded-xl border border-[#D1D5DB] focus:border-[#5A298A] focus:outline-none text-sm font-mono"
                           required
                         />
                       </div>
@@ -658,9 +664,9 @@ function AccountContent() {
                           type="text"
                           value={ifsc}
                           onChange={(e) => setIfsc(e.target.value.toUpperCase())}
-                          placeholder="e.g. HDFC0000060"
+                          placeholder={`e.g. ${ifscHint}`}
                           maxLength={11}
-                          className="w-full h-10 px-3 rounded-xl border border-[#D1D5DB] focus:border-[#00875F] focus:outline-none text-sm font-mono uppercase"
+                          className="w-full h-10 px-3 rounded-xl border border-[#D1D5DB] focus:border-[#5A298A] focus:outline-none text-sm font-mono uppercase"
                           required
                         />
                       </div>
