@@ -1,36 +1,28 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, ensureSessionUser } from "@/lib/db";
 
 export async function GET() {
   try {
     const session = await getSession();
     if (!session) {
-      return NextResponse.json({ authenticated: false, user: null }, { status: 401 });
+      return NextResponse.json(
+        { authenticated: false, user: null },
+        { status: 401, headers: { "Cache-Control": "no-store" } }
+      );
     }
 
-    const user = await db.user.findFirst({
-      where: { id: session.userId },
-    });
+    const { user, wallet } = ensureSessionUser(session);
 
-    if (!user) {
-      return NextResponse.json({ authenticated: false, user: null }, { status: 401 });
-    }
+    // Fetch user's pending deposits, withdrawals, active investments, and notifications
+    const [deposits, withdrawals, investments, notifications] = await Promise.all([
+      db.depositRequest.findMany({ where: { userId: user.id } }),
+      db.withdrawalRequest.findMany({ where: { userId: user.id } }),
+      db.investment.findMany({ where: { userId: user.id } }),
+      db.notification.findMany({ where: { userId: user.id } }),
+    ]);
 
-    const wallet = await db.wallet.findUnique({
-      where: { userId: user.id },
-    });
-
-    // Fetch user's pending deposits, withdrawals, and active investments
-    const deposits = await db.depositRequest.findMany({
-      where: { userId: user.id },
-    });
-    const withdrawals = await db.withdrawalRequest.findMany({
-      where: { userId: user.id },
-    });
-    const investments = await db.investment.findMany({
-      where: { userId: user.id },
-    });
+    const unreadNotifications = notifications.filter((n: any) => !n.isRead).length;
 
     const pendingRechargeAmount = deposits
       .filter((d: any) => d.status === "PENDING" || d.status === "UNDER_REVIEW")
@@ -50,35 +42,39 @@ export async function GET() {
 
     const totalPortfolioValue = (wallet ? Number(wallet.balance) : 0) + investedPrincipal + accruedEarnings;
 
-    return NextResponse.json({
-      authenticated: true,
-      user: {
-        id: user.id,
-        uniqueId: user.uniqueId,
-        email: user.email,
-        phone: user.phone,
-        fullName: user.fullName,
-        role: user.role,
-        kycStatus: user.kycStatus,
-        emailVerified: user.emailVerified,
-        createdAt: user.createdAt,
+    return NextResponse.json(
+      {
+        authenticated: true,
+        unreadNotifications,
+        user: {
+          id: user.id,
+          uniqueId: user.uniqueId,
+          email: user.email,
+          phone: user.phone,
+          fullName: user.fullName,
+          role: user.role,
+          kycStatus: user.kycStatus,
+          emailVerified: user.emailVerified,
+          createdAt: user.createdAt,
+        },
+        wallet: {
+          balance: wallet ? Number(wallet.balance) : 0,
+          reserved: wallet ? Number(wallet.reserved) : 0,
+          currency: wallet?.currency || "INR",
+          pendingRechargeAmount,
+          pendingWithdrawalAmount,
+          investedPrincipal,
+          accruedEarnings,
+          totalPortfolioValue,
+        },
       },
-      wallet: {
-        balance: wallet ? Number(wallet.balance) : 0,
-        reserved: wallet ? Number(wallet.reserved) : 0,
-        currency: wallet?.currency || "INR",
-        pendingRechargeAmount,
-        pendingWithdrawalAmount,
-        investedPrincipal,
-        accruedEarnings,
-        totalPortfolioValue,
-      },
-    });
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err: unknown) {
     console.error("Auth me error:", err);
     return NextResponse.json(
       { authenticated: false, error: "Internal server error" },
-      { status: 500 }
+      { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

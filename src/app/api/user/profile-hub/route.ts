@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, ensureSessionUser } from "@/lib/db";
 
 export async function GET() {
   const session = await getSession();
@@ -9,18 +9,18 @@ export async function GET() {
   }
 
   try {
-    const [user, wallet, kycDocs, bankAccounts, investments, deposits, withdrawals, ledger, notifications, tickets] =
+    const { user, wallet } = ensureSessionUser(session);
+
+    const [kycDocs, bankAccounts, investments, deposits, withdrawals, ledger, notifications, tickets] =
       await Promise.all([
-        db.user.findFirst({ where: { id: session.userId } }),
-        db.wallet.findUnique({ where: { userId: session.userId } }),
-        db.kycDocument.findMany({ where: { userId: session.userId } }),
-        db.bankAccount.findMany({ where: { userId: session.userId } }),
-        db.investment.findMany({ where: { userId: session.userId } }),
-        db.depositRequest.findMany({ where: { userId: session.userId } }),
-        db.withdrawalRequest.findMany({ where: { userId: session.userId } }),
-        db.ledgerEntry.findMany({ where: { userId: session.userId } }),
-        db.notification.findMany({ where: { userId: session.userId } }),
-        db.supportTicket.findMany({ where: { userId: session.userId } }),
+        db.kycDocument.findMany({ where: { userId: user.id } }),
+        db.bankAccount.findMany({ where: { userId: user.id } }),
+        db.investment.findMany({ where: { userId: user.id } }),
+        db.depositRequest.findMany({ where: { userId: user.id } }),
+        db.withdrawalRequest.findMany({ where: { userId: user.id } }),
+        db.ledgerEntry.findMany({ where: { userId: user.id } }),
+        db.notification.findMany({ where: { userId: user.id } }),
+        db.supportTicket.findMany({ where: { userId: user.id } }),
       ]);
 
     return NextResponse.json({

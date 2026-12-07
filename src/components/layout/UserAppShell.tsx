@@ -37,30 +37,41 @@ export default function UserAppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [balance, setBalance] = useState<number | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch("/api/auth/me")
+    let active = true;
+    fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.user) setUser(d.user);
+        if (!active) return;
+        if (d?.authenticated && d?.user) {
+          setUser(d.user);
+          if (d?.wallet && typeof d.wallet.balance === "number") {
+            setBalance(d.wallet.balance);
+          }
+        } else {
+          setUser(null);
+          setBalance(null);
+        }
         if (typeof d?.unreadNotifications === "number") {
           setUnreadCount(d.unreadNotifications);
         }
       })
-      .catch(() => {});
-
-    fetch("/api/user/wallet")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.wallet && typeof d.wallet.balance === "number") {
-          setBalance(d.wallet.balance);
-        }
+      .catch(() => {
+        if (active) setUser(null);
       })
-      .catch(() => {});
+      .finally(() => {
+        if (active) setAuthChecked(true);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [pathname]);
 
   useEffect(() => {
@@ -145,18 +156,20 @@ export default function UserAppShell({
               )}
             </Link>
 
-            {user ? (
+            {!authChecked ? (
+              <div className="w-24 h-9 rounded-full bg-[#F3F4F6] animate-pulse" />
+            ) : user ? (
               <div ref={menuRef} className="relative">
                 <button
                   onClick={() => setMenuOpen((o) => !o)}
-                  className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-[#E5E7EB] hover:border-[#D1D5DB] bg-white transition cursor-pointer"
+                  className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-[#E5E7EB] hover:border-[#00875F]/40 bg-white transition cursor-pointer"
                   aria-expanded={menuOpen}
                 >
                   <span className="w-7 h-7 rounded-full bg-[#00875F] text-white text-xs font-bold flex items-center justify-center">
                     {initial}
                   </span>
-                  <span className="hidden sm:inline text-xs font-semibold text-[#111827] max-w-[110px] truncate">
-                    {user.fullName}
+                  <span className="text-xs font-semibold text-[#111827]">
+                    Profile
                   </span>
                   <ChevronDown
                     className={`w-3.5 h-3.5 text-[#6B7280] transition-transform ${

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, ensureSessionUser } from "@/lib/db";
 
 export async function GET() {
   const session = await getSession();
@@ -8,23 +8,17 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const wallet = await db.wallet.findUnique({
-    where: { userId: session.userId },
-  });
-
-  if (!wallet) {
-    return NextResponse.json({ error: "Wallet not found" }, { status: 404 });
-  }
+  const { user, wallet } = ensureSessionUser(session);
 
   const todayEarningsLog = await db.dailyEarningsLog.findFirst({
     where: {
-      userId: session.userId,
+      userId: user.id,
     },
   });
 
   const pendingWithdrawals = await db.withdrawalRequest.aggregate({
     where: {
-      userId: session.userId,
+      userId: user.id,
       status: { in: ["PENDING", "PROCESSING"] },
     },
     _sum: {

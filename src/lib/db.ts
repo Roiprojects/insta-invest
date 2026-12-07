@@ -240,6 +240,68 @@ async function isPostgresAvailable(): Promise<boolean> {
   }
 }
 
+export function ensureSessionUser(session: {
+  userId: string;
+  email?: string | null;
+  phone?: string | null;
+  role: string;
+  fullName: string;
+}) {
+  const local = loadLocalDB();
+  let user = local.users.find((u) => u.id === session.userId);
+  let changed = false;
+
+  if (!user && session.email) {
+    user = local.users.find(
+      (u) => u.email?.toLowerCase() === session.email?.toLowerCase()
+    );
+  }
+
+  if (!user) {
+    const num = Math.floor(1000 + Math.random() * 9000);
+    user = {
+      id: session.userId,
+      uniqueId: `II-${num}`,
+      email: session.email || "",
+      phone: session.phone || null,
+      fullName: session.fullName || "Investor",
+      role: session.role || "USER",
+      isActive: true,
+      isSuspended: false,
+      emailVerified: true,
+      kycStatus: "PENDING",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    local.users.push(user);
+    changed = true;
+  }
+
+  let wallet = local.wallets.find((w) => w.userId === user.id);
+  if (!wallet) {
+    wallet = {
+      id: `wal-${user.id}`,
+      userId: user.id,
+      balance: 0,
+      heldBalance: 0,
+      reserved: 0,
+      totalCredited: 0,
+      totalEarnings: 0,
+      totalWithdrawn: 0,
+      currency: "INR",
+      updatedAt: new Date().toISOString(),
+    };
+    local.wallets.push(wallet);
+    changed = true;
+  }
+
+  if (changed) {
+    saveLocalDB();
+  }
+
+  return { user, wallet };
+}
+
 export const db = {
   async isUsingPostgres() {
     return isPostgresAvailable();
