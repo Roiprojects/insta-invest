@@ -124,7 +124,7 @@ function AccountContent() {
   const notifications = data?.notifications || [];
 
   const handleSignOut = async () => {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => { });
     router.push("/login");
     router.refresh();
   };
@@ -325,7 +325,7 @@ function AccountContent() {
             </p>
             <Link
               href="/login"
-              className="inline-flex px-6 py-2.5 rounded-xl bg-[#00875F] hover:bg-[#006E4E] text-white text-sm font-bold transition"
+              className="inline-flex px-6 py-2.5 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-sm font-bold transition"
             >
               Sign In
             </Link>
@@ -335,7 +335,7 @@ function AccountContent() {
             {/* ── Clean Profile Summary Strip ── */}
             <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-[#00875F] text-white text-lg font-bold flex items-center justify-center shrink-0">
+                <div className="w-12 h-12 rounded-xl bg-[#5A298A] text-white text-lg font-bold flex items-center justify-center shrink-0">
                   {(user.fullName?.[0] || "I").toUpperCase()}
                 </div>
                 <div>
@@ -368,11 +368,10 @@ function AccountContent() {
 
             {feedback && (
               <div
-                className={`p-3.5 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
-                  feedback.type === "success"
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                    : "bg-red-50 text-red-700 border-red-200"
-                }`}
+                className={`p-3.5 rounded-xl text-xs font-semibold flex items-center gap-2 border ${feedback.type === "success"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : "bg-red-50 text-red-700 border-red-200"
+                  }`}
               >
                 {feedback.type === "success" ? (
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -403,12 +402,12 @@ function AccountContent() {
                       setFeedback(null);
                     }}
                     className={`relative pb-3 text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                      active ? "text-[#00875F]" : "text-[#6B7280] hover:text-[#111827]"
+                      active ? "text-[#5A298A]" : "text-[#6B7280] hover:text-[#111827]"
                     }`}
                   >
                     {item.label}
                     {active && (
-                      <span className="absolute bottom-0 inset-x-0 h-[2.5px] rounded-t-full bg-[#00875F]" />
+                      <span className="absolute bottom-0 inset-x-0 h-[3px] rounded-t-full bg-[#5A298A]" />
                     )}
                   </button>
                 );
@@ -465,7 +464,7 @@ function AccountContent() {
                       {user.kycStatus !== "APPROVED" && (
                         <button
                           onClick={handleSubmitKyc}
-                          className="w-full py-2.5 rounded-xl bg-[#00875F] hover:bg-[#006E4E] text-white text-xs font-bold transition cursor-pointer"
+                          className="w-full py-2.5 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold transition cursor-pointer"
                         >
                           Submit KYC for Verification
                         </button>
@@ -492,7 +491,7 @@ function AccountContent() {
                             onClick={() => setTxnFilter(f.id)}
                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                               txnFilter === f.id
-                                ? "bg-[#ECFDF5] text-[#00875F]"
+                                ? "bg-[#F4EFFA] text-[#5A298A]"
                                 : "bg-[#F3F4F6] text-[#4B5563] hover:bg-[#E5E7EB]"
                             }`}
                           >
@@ -528,11 +527,10 @@ function AccountContent() {
                             >
                               <div className="flex items-center gap-3 min-w-0">
                                 <span
-                                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                                    item.positive
-                                      ? "bg-[#ECFDF5] text-[#00875F]"
-                                      : "bg-red-50 text-red-600"
-                                  }`}
+                                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${item.positive
+                                    ? "bg-[#ECFDF5] text-[#00875F]"
+                                    : "bg-red-50 text-red-600"
+                                    }`}
                                 >
                                   {item.positive ? (
                                     <ArrowDownLeft className="w-4 h-4" />
@@ -548,19 +546,18 @@ function AccountContent() {
                                     {item.sub} ·{" "}
                                     {item.date
                                       ? new Date(item.date).toLocaleDateString("en-IN", {
-                                          day: "2-digit",
-                                          month: "short",
-                                          year: "numeric",
-                                        })
+                                        day: "2-digit",
+                                        month: "short",
+                                        year: "numeric",
+                                      })
                                       : ""}
                                   </p>
                                 </div>
                               </div>
                               <div className="flex items-center gap-3 shrink-0">
                                 <span
-                                  className={`text-sm font-bold tabular-nums ${
-                                    item.positive ? "text-[#00875F]" : "text-[#111827]"
-                                  }`}
+                                  className={`text-sm font-bold tabular-nums ${item.positive ? "text-[#00875F]" : "text-[#111827]"
+                                    }`}
                                 >
                                   {item.positive ? "+" : "-"}
                                   {fmt(item.amount)}
@@ -664,7 +661,7 @@ function AccountContent() {
                       <button
                         type="submit"
                         disabled={bankSubmitting}
-                        className="w-full h-10 rounded-xl bg-[#00875F] hover:bg-[#006E4E] text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                        className="w-full h-10 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
                       >
                         {bankSubmitting ? "Linking..." : "Link Bank Account"}
                       </button>
@@ -690,9 +687,8 @@ function AccountContent() {
                             >
                               <span>{item.q}</span>
                               <ChevronDown
-                                className={`w-4 h-4 text-[#6B7280] shrink-0 transition-transform ${
-                                  openFaq === idx ? "rotate-180" : ""
-                                }`}
+                                className={`w-4 h-4 text-[#6B7280] shrink-0 transition-transform ${openFaq === idx ? "rotate-180" : ""
+                                  }`}
                               />
                             </button>
                             {openFaq === idx && (
@@ -740,7 +736,7 @@ function AccountContent() {
                         <button
                           type="submit"
                           disabled={ticketSubmitting}
-                          className="w-full h-10 rounded-xl bg-[#00875F] hover:bg-[#006E4E] text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                          className="w-full h-10 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
                         >
                           {ticketSubmitting ? "Submitting..." : "Submit Ticket"}
                         </button>

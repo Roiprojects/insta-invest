@@ -1,8 +1,19 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import UserAppShell from "@/components/layout/UserAppShell";
-import { Search, RefreshCw, ExternalLink, X, Clock, Newspaper } from "lucide-react";
+import {
+  Search,
+  RefreshCw,
+  ExternalLink,
+  X,
+  Clock,
+  Newspaper,
+  ArrowRight,
+  Globe,
+  TrendingUp,
+} from "lucide-react";
 
 interface NewsArticle {
   id: string;
@@ -46,7 +57,7 @@ export default function NewsPage() {
         setArticles(json.articles || []);
       }
     } catch {
-      // keep existing state
+      // keep current state
     } finally {
       setLoading(false);
     }
@@ -71,33 +82,112 @@ export default function NewsPage() {
 
   return (
     <UserAppShell>
-      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        {/* ── Simple Header Row ── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-[#111827] tracking-tight">
-              Market &amp; Global News
-            </h1>
-            <p className="text-sm text-[#6B7280] mt-1">
-              Latest updates from international finance, business, and technology.
-            </p>
+      <div className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        {/* ── Upstox-Style Hero Banner ── */}
+        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#3A1660] via-[#5A298A] to-[#7439B0] text-white p-6 sm:p-8 shadow-sm">
+          {/* Subtle decorative glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-16 -top-20 w-72 h-72 rounded-full bg-white/10 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-24 -bottom-24 w-56 h-56 rounded-full bg-[#00C896]/20 blur-2xl"
+          />
+
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl space-y-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-[11px] font-bold tracking-wider uppercase">
+                <span className="w-2 h-2 rounded-full bg-[#00E09E] animate-pulse" />
+                Live Global Market Wire
+              </div>
+
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
+                Stay ahead of global markets, economy &amp; tech moves.
+              </h1>
+
+              <p className="text-sm text-white/80 leading-relaxed max-w-xl">
+                Real-time curated international headlines from leading financial desks — built for informed everyday investors on Insta Interest.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link
+                  href="/invest"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-white text-[#5A298A] hover:bg-[#F4EFFA] text-xs font-bold transition"
+                >
+                  <TrendingUp className="w-4 h-4 text-[#00875F]" />
+                  Explore Invest &amp; Earn
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/10 text-xs font-semibold text-white/90">
+                  <Globe className="w-3.5 h-3.5 text-[#00E09E]" />
+                  {articles.length} Live Stories Today
+                </span>
+              </div>
+            </div>
+
+            {/* Clean Right Highlight Card */}
+            <div className="hidden lg:flex flex-col justify-between bg-white/10 backdrop-blur-xs border border-white/15 rounded-xl p-5 w-64 shrink-0 space-y-3">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-white/70">
+                Daily Compounding
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-[#00E09E] tabular-nums">
+                  0.15% / day
+                </div>
+                <p className="text-xs text-white/75 mt-1">
+                  Start investing from ₹1,000 with transparent ledger tracking.
+                </p>
+              </div>
+              <Link
+                href="/invest?action=add"
+                className="text-xs font-bold text-white hover:underline inline-flex items-center gap-1"
+              >
+                Add funds via UPI →
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* ── Filter Bar: Upstox Underlined Tabs + Search ── */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#EAECEF] pb-0">
+          <div className="flex items-center gap-6 overflow-x-auto">
+            {CATEGORIES.map((cat) => {
+              const active = category === cat;
+              return (
+                <button
+                  key={cat}
+                  onClick={() => setCategory(cat)}
+                  className={`relative pb-3 text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? "text-[#5A298A]"
+                      : "text-[#6B7280] hover:text-[#111827]"
+                  }`}
+                >
+                  {cat}
+                  {active && (
+                    <span className="absolute bottom-0 inset-x-0 h-[3px] rounded-t-full bg-[#5A298A]" />
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1 sm:w-64">
+          <div className="flex items-center gap-2 pb-3 md:pb-2.5">
+            <div className="relative flex-1 md:w-64">
               <Search className="w-4 h-4 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search headlines..."
-                className="w-full h-9 pl-9 pr-3 rounded-lg bg-white border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:border-[#00875F] transition"
+                className="w-full h-9 pl-9 pr-3 rounded-lg bg-white border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:border-[#5A298A] transition"
               />
             </div>
             <button
               onClick={loadNews}
               title="Refresh news"
-              className="h-9 px-3 rounded-lg bg-white border border-[#E5E7EB] hover:border-[#D1D5DB] text-[#4B5563] hover:text-[#111827] flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer"
+              className="h-9 px-3 rounded-lg bg-white border border-[#E5E7EB] hover:border-[#5A298A]/40 text-[#4B5563] hover:text-[#5A298A] flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">Refresh</span>
@@ -105,36 +195,13 @@ export default function NewsPage() {
           </div>
         </div>
 
-        {/* ── Groww-style Underlined Category Tabs ── */}
-        <div className="flex items-center gap-6 border-b border-[#E5E7EB] overflow-x-auto">
-          {CATEGORIES.map((cat) => {
-            const active = category === cat;
-            return (
-              <button
-                key={cat}
-                onClick={() => setCategory(cat)}
-                className={`relative pb-3 text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  active
-                    ? "text-[#00875F]"
-                    : "text-[#6B7280] hover:text-[#111827]"
-                }`}
-              >
-                {cat}
-                {active && (
-                  <span className="absolute bottom-0 inset-x-0 h-[2.5px] rounded-t-full bg-[#00875F]" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* ── Clean News Grid ── */}
+        {/* ── Clean Upstox News Grid ── */}
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[1, 2, 3, 4].map((i) => (
               <div
                 key={i}
-                className="p-5 rounded-xl bg-white border border-[#E5E7EB] animate-pulse space-y-3"
+                className="p-5 rounded-xl bg-white border border-[#E8EBF0] animate-pulse space-y-3"
               >
                 <div className="h-3 w-20 bg-[#F3F4F6] rounded" />
                 <div className="h-5 w-4/5 bg-[#F3F4F6] rounded" />
@@ -144,7 +211,7 @@ export default function NewsPage() {
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="rounded-xl bg-white border border-[#E5E7EB] py-16 text-center space-y-2">
+          <div className="rounded-xl bg-white border border-[#E8EBF0] py-16 text-center space-y-2">
             <Newspaper className="w-8 h-8 text-[#9CA3AF] mx-auto" />
             <p className="text-sm font-semibold text-[#111827]">No articles found</p>
             <p className="text-xs text-[#6B7280]">
@@ -157,16 +224,17 @@ export default function NewsPage() {
               <article
                 key={article.id}
                 onClick={() => setSelected(article)}
-                className="group p-5 rounded-xl bg-white border border-[#E5E7EB] hover:border-[#00875F]/50 hover:shadow-xs transition cursor-pointer flex gap-4 justify-between"
+                className="group p-5 rounded-xl bg-white border border-[#E8EBF0] hover:border-[#5A298A]/45 hover:shadow-xs transition cursor-pointer flex gap-4 justify-between"
               >
                 <div className="flex-1 min-w-0 flex flex-col justify-between space-y-2.5">
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 text-[11px] font-semibold">
-                      <span className="text-[#00875F]">{article.category || "Global"}</span>
-                      <span className="text-[#D1D5DB]">•</span>
+                      <span className="px-2 py-0.5 rounded bg-[#F4EFFA] text-[#5A298A]">
+                        {article.category || "Global"}
+                      </span>
                       <span className="text-[#6B7280] truncate">{article.source}</span>
                     </div>
-                    <h2 className="text-[15px] font-bold text-[#111827] group-hover:text-[#00875F] transition-colors leading-snug line-clamp-2">
+                    <h2 className="text-[15px] font-bold text-[#111827] group-hover:text-[#5A298A] transition-colors leading-snug line-clamp-2">
                       {article.title}
                     </h2>
                     <p className="text-xs text-[#6B7280] leading-relaxed line-clamp-2">
@@ -196,17 +264,18 @@ export default function NewsPage() {
         )}
       </div>
 
-      {/* ── Clean Minimal Reader Modal ── */}
+      {/* ── Clean Reader Modal ── */}
       {selected && (
         <div
           className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClick={(e) => e.target === e.currentTarget && setSelected(null)}
         >
-          <div className="bg-white rounded-2xl border border-[#E5E7EB] max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-xl">
+          <div className="bg-white rounded-2xl border border-[#E8EBF0] max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#F3F4F6] sticky top-0 bg-white">
               <div className="flex items-center gap-2 text-xs font-semibold">
-                <span className="text-[#00875F]">{selected.category || "Global"}</span>
-                <span className="text-[#D1D5DB]">•</span>
+                <span className="px-2 py-0.5 rounded bg-[#F4EFFA] text-[#5A298A]">
+                  {selected.category || "Global"}
+                </span>
                 <span className="text-[#6B7280]">{selected.source}</span>
               </div>
               <button
@@ -248,7 +317,7 @@ export default function NewsPage() {
                     href={selected.sourceUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00875F] hover:underline"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A298A] hover:underline"
                   >
                     Read full story on {selected.source}
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -258,7 +327,7 @@ export default function NewsPage() {
                 )}
                 <button
                   onClick={() => setSelected(null)}
-                  className="px-4 py-2 rounded-lg bg-[#F3F4F6] hover:bg-[#E5E7EB] text-xs font-semibold text-[#111827] cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[#F4EFFA] hover:bg-[#EAE0F6] text-xs font-semibold text-[#5A298A] cursor-pointer"
                 >
                   Close
                 </button>

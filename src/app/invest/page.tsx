@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import UserAppShell from "@/components/layout/UserAppShell";
@@ -15,6 +15,13 @@ import {
   ArrowUpRight,
   Building2,
   RefreshCw,
+  Upload,
+  X,
+  ShieldCheck,
+  Clock,
+  Sparkles,
+  FileCheck2,
+  Wallet,
 } from "lucide-react";
 
 interface InvestmentItem {
@@ -38,14 +45,43 @@ function fmt(n: number) {
   return "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+/** Compress uploaded payment screenshot to a compact JPEG data URL (max 900px wide) */
+function compressImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file."));
+      img.onload = () => {
+        const maxW = 900;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function InvestContent() {
   const searchParams = useSearchParams();
   const initialAction = searchParams.get("action");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Left view tabs
   const [leftTab, setLeftTab] = useState<"plans" | "calculator" | "history">("plans");
 
-  // Right order-box tabs (Groww style)
+  // Right order-box tabs (Upstox style)
   const [orderTab, setOrderTab] = useState<"invest" | "add" | "withdraw">(
     initialAction === "add" ? "add" : initialAction === "withdraw" ? "withdraw" : "invest"
   );
@@ -64,6 +100,8 @@ function InvestContent() {
   const [investAmount, setInvestAmount] = useState("");
   const [addAmount, setAddAmount] = useState("");
   const [utr, setUtr] = useState("");
+  const [proofDataUrl, setProofDataUrl] = useState<string>("");
+  const [proofFileName, setProofFileName] = useState<string>("");
   const [showQr, setShowQr] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -81,8 +119,8 @@ function InvestContent() {
     setLoading(true);
     try {
       const [hubRes, invRes] = await Promise.all([
-        fetch("/api/user/profile-hub"),
-        fetch("/api/user/invest"),
+        fetch("/api/user/profile-hub", { cache: "no-store" }),
+        fetch("/api/user/invest", { cache: "no-store" }),
       ]);
 
       if (hubRes.status === 401) {
@@ -148,6 +186,30 @@ function InvestContent() {
       ? parsedInvest * Math.pow(1 + dailyRate / 100, 30) - parsedInvest
       : 0;
 
+  // ── Screenshot Upload Handler ──
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFeedback(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setFeedback({ type: "error", text: "Please upload a PNG, JPG, or WEBP screenshot." });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFeedback({ type: "error", text: "Screenshot must be smaller than 5 MB." });
+      return;
+    }
+
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      setProofDataUrl(compressed);
+      setProofFileName(file.name);
+    } catch {
+      setFeedback({ type: "error", text: "Failed to process image. Please try another screenshot." });
+    }
+  };
+
   // ── Handlers ──
   const handleInvest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -206,11 +268,22 @@ function InvestContent() {
       setFeedback({ type: "error", text: "Enter an amount between ₹500 and ₹5,00,000." });
       return;
     }
-    const cleanUtr = utr.trim().toUpperCase();
-    if (!/^[A-Z0-9-]{8,22}$/.test(cleanUtr)) {
+
+    // Strict exact 12-digit numeric UTR check
+    const cleanUtr = utr.trim();
+    if (!/^\d{12}$/.test(cleanUtr)) {
       setFeedback({
         type: "error",
-        text: "Enter a valid UTR reference (8–22 letters or numbers).",
+        text: "UTR number must be exactly 12 numeric digits (e.g. 429812345678).",
+      });
+      return;
+    }
+
+    // Require payment confirmation screenshot
+    if (!proofDataUrl) {
+      setFeedback({
+        type: "error",
+        text: "Please attach your UPI payment confirmation screenshot before submitting.",
       });
       return;
     }
@@ -223,6 +296,7 @@ function InvestContent() {
         body: JSON.stringify({
           amount: amt,
           utrNumber: cleanUtr,
+          proofImageUrl: proofDataUrl,
           paymentMethod: "UPI",
         }),
       });
@@ -230,10 +304,13 @@ function InvestContent() {
       if (!res.ok) throw new Error(json.error || "Recharge submission failed.");
       setFeedback({
         type: "success",
-        text: `Recharge request for ${fmt(amt)} submitted. Pending verification.`,
+        text: `Recharge of ${fmt(amt)} (UTR: ${cleanUtr}) submitted with payment screenshot. Pending verification.`,
       });
       setAddAmount("");
       setUtr("");
+      setProofDataUrl("");
+      setProofFileName("");
+      if (fileInputRef.current) fileInputRef.current.value = "";
       loadData();
     } catch (err: unknown) {
       setFeedback({
@@ -324,37 +401,37 @@ function InvestContent() {
 
   return (
     <UserAppShell>
-      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Top Greeting / Action Row */}
-        <div className="flex items-center justify-between mb-6">
+      <div className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-6">
+        {/* Top Row */}
+        <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-[#111827] tracking-tight">
               Invest &amp; Earn
             </h1>
             <p className="text-sm text-[#6B7280] mt-0.5">
-              Simple daily compounding at {dailyRate}% per day.
+              Grow your idle balance with transparent {dailyRate}% daily compounding.
             </p>
           </div>
           <button
             onClick={loadData}
-            className="h-9 px-3 rounded-lg bg-white border border-[#E5E7EB] hover:border-[#D1D5DB] text-xs font-semibold text-[#4B5563] flex items-center gap-1.5 cursor-pointer"
+            className="h-9 px-3 rounded-lg bg-white border border-[#E5E7EB] hover:border-[#5A298A]/40 text-xs font-semibold text-[#4B5563] hover:text-[#5A298A] flex items-center gap-1.5 cursor-pointer transition"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
         </div>
 
-        {/* ── Groww / Upstox 2-Column Split ── */}
+        {/* ── Upstox 2-Column Split ── */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* ── LEFT COLUMN (7 cols): Portfolio + Simple Tabs ── */}
+          {/* ── LEFT COLUMN (7 cols): Portfolio + Tabs + Educational Content ── */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Flat Clean Portfolio Card */}
-            <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6">
+            {/* Clean Upstox Portfolio Card */}
+            <div className="bg-white rounded-xl border border-[#E8EBF0] p-6">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#6B7280] uppercase tracking-wide">
-                  Total Portfolio
+                <span className="text-xs font-bold text-[#6B7280] uppercase tracking-wider">
+                  Total Portfolio Value
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ECFDF5] text-[#00875F] text-xs font-semibold">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ECFDF5] text-[#00875F] text-xs font-bold">
                   <TrendingUp className="w-3.5 h-3.5" />
                   +{dailyRate}% daily
                 </span>
@@ -379,7 +456,7 @@ function InvestContent() {
                 </div>
                 <div>
                   <p className="text-xs text-[#6B7280]">Wallet</p>
-                  <p className="text-sm sm:text-base font-bold text-[#111827] tabular-nums mt-0.5">
+                  <p className="text-sm sm:text-base font-bold text-[#5A298A] tabular-nums mt-0.5">
                     {fmt(balance)}
                   </p>
                 </div>
@@ -387,12 +464,12 @@ function InvestContent() {
             </div>
 
             {/* Clean Underlined Section Tabs */}
-            <div className="bg-white rounded-2xl border border-[#E5E7EB] overflow-hidden">
-              <div className="flex items-center gap-6 px-6 border-b border-[#E5E7EB]">
+            <div className="bg-white rounded-xl border border-[#E8EBF0] overflow-hidden">
+              <div className="flex items-center gap-6 px-6 border-b border-[#EAECEF]">
                 {(
                   [
                     { id: "plans", label: `Active Plans (${investments.length})` },
-                    { id: "calculator", label: "Calculator" },
+                    { id: "calculator", label: "Returns Calculator" },
                     { id: "history", label: "History" },
                   ] as const
                 ).map((t) => {
@@ -403,13 +480,13 @@ function InvestContent() {
                       onClick={() => setLeftTab(t.id)}
                       className={`relative py-3.5 text-sm font-semibold transition-colors cursor-pointer ${
                         active
-                          ? "text-[#00875F]"
+                          ? "text-[#5A298A]"
                           : "text-[#6B7280] hover:text-[#111827]"
                       }`}
                     >
                       {t.label}
                       {active && (
-                        <span className="absolute bottom-0 inset-x-0 h-[2.5px] rounded-t-full bg-[#00875F]" />
+                        <span className="absolute bottom-0 inset-x-0 h-[3px] rounded-t-full bg-[#5A298A]" />
                       )}
                     </button>
                   );
@@ -422,11 +499,11 @@ function InvestContent() {
                   <>
                     {investments.length === 0 ? (
                       <div className="py-10 text-center space-y-2">
-                        <p className="text-sm font-semibold text-[#111827]">
+                        <p className="text-sm font-bold text-[#111827]">
                           No active investments yet
                         </p>
-                        <p className="text-xs text-[#6B7280]">
-                          Add money to your wallet and invest from the panel on the right to start earning {dailyRate}% daily.
+                        <p className="text-xs text-[#6B7280] max-w-sm mx-auto">
+                          Add money via UPI in the panel on the right, then allocate ₹1,000 or more to start compounding daily at {dailyRate}%.
                         </p>
                       </div>
                     ) : (
@@ -462,7 +539,7 @@ function InvestContent() {
                   </>
                 )}
 
-                {/* ── TAB 2: Simple Groww-Style Calculator ── */}
+                {/* ── TAB 2: Upstox-Style Returns Calculator ── */}
                 {leftTab === "calculator" && (
                   <div className="space-y-6">
                     <div className="space-y-2">
@@ -470,7 +547,7 @@ function InvestContent() {
                         <label className="text-xs font-semibold text-[#374151]">
                           Investment Amount
                         </label>
-                        <span className="px-2.5 py-1 rounded-lg bg-[#ECFDF5] text-[#00875F] text-sm font-bold tabular-nums">
+                        <span className="px-2.5 py-1 rounded-lg bg-[#F4EFFA] text-[#5A298A] text-sm font-bold tabular-nums">
                           ₹{calcPrincipal.toLocaleString("en-IN")}
                         </span>
                       </div>
@@ -481,14 +558,14 @@ function InvestContent() {
                         step={1000}
                         value={calcPrincipal}
                         onChange={(e) => setCalcPrincipal(Number(e.target.value))}
-                        className="w-full accent-[#00875F] cursor-pointer"
+                        className="w-full accent-[#5A298A] cursor-pointer"
                       />
                     </div>
 
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <label className="text-xs font-semibold text-[#374151]">
-                          Duration
+                          Compounding Duration
                         </label>
                         <span className="px-2.5 py-1 rounded-lg bg-[#F3F4F6] text-[#111827] text-sm font-bold tabular-nums">
                           {calcDays} Days
@@ -501,7 +578,7 @@ function InvestContent() {
                         step={1}
                         value={calcDays}
                         onChange={(e) => setCalcDays(Number(e.target.value))}
-                        className="w-full accent-[#00875F] cursor-pointer"
+                        className="w-full accent-[#5A298A] cursor-pointer"
                       />
                       <div className="flex gap-2 pt-1">
                         {[15, 30, 90, 180, 365].map((d) => (
@@ -511,8 +588,8 @@ function InvestContent() {
                             onClick={() => setCalcDays(d)}
                             className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
                               calcDays === d
-                                ? "bg-[#00875F] text-white"
-                                : "bg-[#F3F4F6] text-[#4B5563] hover:bg-[#E5E7EB]"
+                                ? "bg-[#5A298A] text-white"
+                                : "bg-[#F3F4F6] text-[#4B5563] hover:bg-[#EAE0F6] hover:text-[#5A298A]"
                             }`}
                           >
                             {d === 365 ? "1Y" : `${d}D`}
@@ -529,13 +606,13 @@ function InvestContent() {
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#6B7280]">Est. Returns ({dailyRate}% / day)</span>
+                        <span className="text-[#6B7280]">Est. Compounded Returns ({dailyRate}% / day)</span>
                         <span className="font-semibold text-[#00875F] tabular-nums">
                           +{fmt(calcProfit)}
                         </span>
                       </div>
                       <div className="flex justify-between pt-2.5 border-t border-[#E5E7EB]">
-                        <span className="font-bold text-[#111827]">Total Value</span>
+                        <span className="font-bold text-[#111827]">Projected Total Value</span>
                         <span className="font-bold text-[#111827] tabular-nums">
                           {fmt(calcFinal)}
                         </span>
@@ -549,9 +626,9 @@ function InvestContent() {
                         setOrderTab("invest");
                         setFeedback(null);
                       }}
-                      className="w-full py-2.5 rounded-xl bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#00875F] text-xs font-bold transition cursor-pointer"
+                      className="w-full py-2.5 rounded-lg bg-[#F4EFFA] hover:bg-[#EAE0F6] text-[#5A298A] text-xs font-bold transition cursor-pointer"
                     >
-                      Use ₹{calcPrincipal.toLocaleString("en-IN")} in Invest Panel →
+                      Fill ₹{calcPrincipal.toLocaleString("en-IN")} in Invest Panel →
                     </button>
                   </div>
                 )}
@@ -619,13 +696,83 @@ function InvestContent() {
                 )}
               </div>
             </div>
+
+            {/* ── Rich Educational Content: How Daily Compounding Works ── */}
+            <div className="bg-white rounded-xl border border-[#E8EBF0] p-6 space-y-5">
+              <div>
+                <h2 className="text-base font-bold text-[#111827]">
+                  How Insta Interest Works
+                </h2>
+                <p className="text-xs text-[#6B7280] mt-1">
+                  A simple, transparent 3-step workflow designed for daily wealth compounding.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#F3F4F6] space-y-2">
+                  <div className="w-8 h-8 rounded-lg bg-[#F4EFFA] text-[#5A298A] flex items-center justify-center">
+                    <Wallet className="w-4 h-4" />
+                  </div>
+                  <h3 className="text-xs font-bold text-[#111827]">1. Top-Up via UPI</h3>
+                  <p className="text-[11px] text-[#6B7280] leading-relaxed">
+                    Transfer ₹500–₹5,00,000 to our official UPI ID, enter your 12-digit UTR, and attach the payment screenshot.
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#F3F4F6] space-y-2">
+                  <div className="w-8 h-8 rounded-lg bg-[#ECFDF5] text-[#00875F] flex items-center justify-center">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <h3 className="text-xs font-bold text-[#111827]">2. Compound Daily</h3>
+                  <p className="text-[11px] text-[#6B7280] leading-relaxed">
+                    Allocate ₹1,000+ from your wallet into an active plan. Returns accrue nightly at {dailyRate}% per day.
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#F3F4F6] space-y-2">
+                  <div className="w-8 h-8 rounded-lg bg-[#F4EFFA] text-[#5A298A] flex items-center justify-center">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <h3 className="text-xs font-bold text-[#111827]">3. Bank Payouts</h3>
+                  <p className="text-[11px] text-[#6B7280] leading-relaxed">
+                    Link your verified Indian bank account and withdraw ₹500–₹1,00,000 seamlessly with full ledger records.
+                  </p>
+                </div>
+              </div>
+
+              {/* Plan Key Parameters */}
+              <div className="pt-4 border-t border-[#F3F4F6] grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                <div>
+                  <p className="text-[#6B7280]">Daily Rate</p>
+                  <p className="font-bold text-[#00875F] mt-0.5">{dailyRate}% / day</p>
+                </div>
+                <div>
+                  <p className="text-[#6B7280]">Min. Investment</p>
+                  <p className="font-bold text-[#111827] mt-0.5">₹1,000</p>
+                </div>
+                <div>
+                  <p className="text-[#6B7280]">Settlement Cycle</p>
+                  <p className="font-bold text-[#111827] mt-0.5 flex items-center gap-1">
+                    <Clock className="w-3 h-3 text-[#5A298A]" />
+                    23:59 IST
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#6B7280]">Audit Trail</p>
+                  <p className="font-bold text-[#111827] mt-0.5 flex items-center gap-1">
+                    <FileCheck2 className="w-3 h-3 text-[#5A298A]" />
+                    Immutable
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* ── RIGHT COLUMN (5 cols): Sticky Groww Order Box ── */}
+          {/* ── RIGHT COLUMN (5 cols): Sticky Upstox Order Box ── */}
           <div className="lg:col-span-5 lg:sticky lg:top-24">
-            <div className="bg-white rounded-2xl border border-[#E5E7EB] overflow-hidden">
+            <div className="bg-white rounded-xl border border-[#E8EBF0] overflow-hidden shadow-xs">
               {/* Order Box 3 Tabs */}
-              <div className="grid grid-cols-3 border-b border-[#E5E7EB]">
+              <div className="grid grid-cols-3 border-b border-[#EAECEF]">
                 {(
                   [
                     { id: "invest", label: "Invest" },
@@ -644,13 +791,13 @@ function InvestContent() {
                       }}
                       className={`relative py-3.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                         active
-                          ? "text-[#00875F]"
+                          ? "text-[#5A298A]"
                           : "text-[#6B7280] hover:text-[#111827]"
                       }`}
                     >
                       {tab.label}
                       {active && (
-                        <span className="absolute bottom-0 inset-x-0 h-[2.5px] bg-[#00875F]" />
+                        <span className="absolute bottom-0 inset-x-0 h-[3px] bg-[#5A298A]" />
                       )}
                     </button>
                   );
@@ -659,13 +806,13 @@ function InvestContent() {
 
               <div className="p-6 space-y-5">
                 {!loggedIn && (
-                  <div className="p-3.5 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] flex items-center justify-between gap-3">
-                    <span className="text-xs text-[#4B5563]">
-                      Sign in to invest or manage wallet
+                  <div className="p-3.5 rounded-xl bg-[#F4EFFA] border border-[#E6DCF2] flex items-center justify-between gap-3">
+                    <span className="text-xs font-medium text-[#5A298A]">
+                      Sign in to invest or manage funds
                     </span>
                     <Link
                       href="/login"
-                      className="px-3 py-1.5 rounded-lg bg-[#00875F] text-white text-xs font-semibold shrink-0"
+                      className="px-3 py-1.5 rounded-lg bg-[#5A298A] text-white text-xs font-semibold shrink-0"
                     >
                       Login
                     </Link>
@@ -712,7 +859,7 @@ function InvestContent() {
                           value={investAmount}
                           onChange={(e) => setInvestAmount(e.target.value)}
                           placeholder="Min 1,000"
-                          className="w-full h-11 pl-8 pr-4 rounded-xl border border-[#D1D5DB] focus:border-[#00875F] focus:outline-none text-base font-bold text-[#111827] tabular-nums"
+                          className="w-full h-11 pl-8 pr-4 rounded-lg border border-[#D1D5DB] focus:border-[#5A298A] focus:outline-none text-base font-bold text-[#111827] tabular-nums"
                         />
                       </div>
                       <div className="grid grid-cols-4 gap-2 mt-2.5">
@@ -721,7 +868,7 @@ function InvestContent() {
                             key={v}
                             type="button"
                             onClick={() => setInvestAmount(String(v))}
-                            className="py-1.5 rounded-lg bg-[#F3F4F6] hover:bg-[#ECFDF5] hover:text-[#00875F] text-xs font-semibold text-[#374151] transition cursor-pointer tabular-nums"
+                            className="py-1.5 rounded-lg bg-[#F3F4F6] hover:bg-[#F4EFFA] hover:text-[#5A298A] text-xs font-semibold text-[#374151] transition cursor-pointer tabular-nums"
                           >
                             +₹{(v / 1000).toFixed(0)}K
                           </button>
@@ -745,22 +892,22 @@ function InvestContent() {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="w-full h-11 rounded-xl bg-[#00875F] hover:bg-[#006E4E] text-white text-sm font-bold transition disabled:opacity-50 cursor-pointer"
+                      className="w-full h-11 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-sm font-bold transition disabled:opacity-50 cursor-pointer"
                     >
                       {submitting ? "Processing..." : "Invest Now"}
                     </button>
                   </form>
                 )}
 
-                {/* ── ORDER TAB 2: ADD MONEY ── */}
+                {/* ── ORDER TAB 2: ADD MONEY (with 12-Digit UTR + Screenshot Attachment) ── */}
                 {orderTab === "add" && (
                   <form onSubmit={handleAddMoney} className="space-y-4">
                     {/* Official UPI Strip */}
-                    <div className="rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] p-3.5 space-y-2.5">
+                    <div className="rounded-xl bg-[#F4EFFA]/60 border border-[#E6DCF2] p-3.5 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <p className="text-[11px] font-semibold text-[#6B7280]">
-                            Pay via UPI ID
+                          <p className="text-[11px] font-semibold text-[#5A298A]">
+                            Pay via Official UPI ID
                           </p>
                           <p className="text-xs font-bold font-mono text-[#111827] mt-0.5">
                             {upiId}
@@ -774,7 +921,7 @@ function InvestContent() {
                               setCopiedUpi(true);
                               setTimeout(() => setCopiedUpi(false), 1500);
                             }}
-                            className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-xs font-semibold text-[#374151] hover:border-[#00875F] flex items-center gap-1 cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-xs font-semibold text-[#374151] hover:border-[#5A298A] flex items-center gap-1 cursor-pointer"
                           >
                             <Copy className="w-3 h-3" />
                             {copiedUpi ? "Copied" : "Copy"}
@@ -782,7 +929,7 @@ function InvestContent() {
                           <button
                             type="button"
                             onClick={() => setShowQr((q) => !q)}
-                            className="p-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[#374151] hover:border-[#00875F] cursor-pointer"
+                            className="p-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[#374151] hover:border-[#5A298A] cursor-pointer"
                             title="Toggle QR code"
                           >
                             <QrCode className="w-4 h-4" />
@@ -794,7 +941,7 @@ function InvestContent() {
                         <div className="pt-2 flex justify-center">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=upi://pay?pa=${upiId}&pn=InstaIntrest`}
+                            src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=upi://pay?pa=${upiId}&pn=InstaInterest`}
                             alt="UPI QR"
                             className="w-36 h-36 rounded-lg border border-[#E5E7EB] bg-white p-1"
                           />
@@ -802,6 +949,7 @@ function InvestContent() {
                       )}
                     </div>
 
+                    {/* Amount */}
                     <div>
                       <label className="block text-xs font-semibold text-[#374151] mb-1.5">
                         Amount (₹500 – ₹5,00,000)
@@ -817,7 +965,7 @@ function InvestContent() {
                           value={addAmount}
                           onChange={(e) => setAddAmount(e.target.value)}
                           placeholder="5,000"
-                          className="w-full h-11 pl-8 pr-4 rounded-xl border border-[#D1D5DB] focus:border-[#00875F] focus:outline-none text-base font-bold text-[#111827] tabular-nums"
+                          className="w-full h-11 pl-8 pr-4 rounded-lg border border-[#D1D5DB] focus:border-[#5A298A] focus:outline-none text-base font-bold text-[#111827] tabular-nums"
                         />
                       </div>
                       <div className="grid grid-cols-4 gap-2 mt-2">
@@ -826,7 +974,7 @@ function InvestContent() {
                             key={v}
                             type="button"
                             onClick={() => setAddAmount(String(v))}
-                            className="py-1.5 rounded-lg bg-[#F3F4F6] hover:bg-[#ECFDF5] hover:text-[#00875F] text-xs font-semibold text-[#374151] transition cursor-pointer"
+                            className="py-1.5 rounded-lg bg-[#F3F4F6] hover:bg-[#F4EFFA] hover:text-[#5A298A] text-xs font-semibold text-[#374151] transition cursor-pointer"
                           >
                             ₹{(v / 1000).toFixed(0)}K
                           </button>
@@ -834,25 +982,102 @@ function InvestContent() {
                       </div>
                     </div>
 
+                    {/* Exact 12-Digit UTR Input */}
                     <div>
-                      <label className="block text-xs font-semibold text-[#374151] mb-1.5">
-                        12-Digit UTR / Reference Number
-                      </label>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-xs font-semibold text-[#374151]">
+                          12-Digit UTR Number
+                        </label>
+                        <span
+                          className={`text-[11px] font-bold tabular-nums ${
+                            utr.length === 12 ? "text-[#00875F]" : "text-[#6B7280]"
+                          }`}
+                        >
+                          {utr.length}/12 digits {utr.length === 12 ? "✓" : ""}
+                        </span>
+                      </div>
                       <input
                         type="text"
+                        inputMode="numeric"
+                        maxLength={12}
                         value={utr}
-                        onChange={(e) => setUtr(e.target.value.toUpperCase())}
-                        placeholder="e.g. 429812345678"
-                        className="w-full h-10 px-3.5 rounded-xl border border-[#D1D5DB] focus:border-[#00875F] focus:outline-none text-sm font-mono text-[#111827]"
+                        onChange={(e) => setUtr(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                        placeholder="Enter exact 12-digit UTR (e.g. 429812345678)"
+                        className={`w-full h-10 px-3.5 rounded-lg border focus:outline-none text-sm font-mono tracking-wider text-[#111827] ${
+                          utr.length > 0 && utr.length < 12
+                            ? "border-amber-400 focus:border-amber-500"
+                            : utr.length === 12
+                            ? "border-[#00875F] focus:border-[#00875F]"
+                            : "border-[#D1D5DB] focus:border-[#5A298A]"
+                        }`}
                       />
+                    </div>
+
+                    {/* Payment Screenshot Attachment */}
+                    <div>
+                      <label className="block text-xs font-semibold text-[#374151] mb-1.5">
+                        Payment Screenshot <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={handleFileChange}
+                        className="hidden"
+                      />
+
+                      {proofDataUrl ? (
+                        <div className="p-3 rounded-xl border border-[#00875F]/30 bg-[#ECFDF5]/40 flex items-center gap-3">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={proofDataUrl}
+                            alt="Payment receipt preview"
+                            className="w-14 h-14 rounded-lg object-cover border border-[#E5E7EB] shrink-0 bg-white"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-[#111827] truncate">
+                              {proofFileName || "Payment screenshot attached"}
+                            </p>
+                            <p className="text-[11px] text-[#00875F] font-semibold mt-0.5">
+                              Ready to submit ✓
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProofDataUrl("");
+                              setProofFileName("");
+                              if (fileInputRef.current) fileInputRef.current.value = "";
+                            }}
+                            className="p-1.5 rounded-lg text-[#6B7280] hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                            title="Remove screenshot"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="w-full py-4 px-4 rounded-xl border border-dashed border-[#C4B5FD] bg-[#F9FAFB] hover:bg-[#F4EFFA]/60 hover:border-[#5A298A] transition flex flex-col items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Upload className="w-5 h-5 text-[#5A298A]" />
+                          <span className="text-xs font-semibold text-[#111827]">
+                            Attach payment screenshot
+                          </span>
+                          <span className="text-[11px] text-[#6B7280]">
+                            PNG, JPG, or WEBP (max 5 MB)
+                          </span>
+                        </button>
+                      )}
                     </div>
 
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="w-full h-11 rounded-xl bg-[#00875F] hover:bg-[#006E4E] text-white text-sm font-bold transition disabled:opacity-50 cursor-pointer"
+                      className="w-full h-11 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-sm font-bold transition disabled:opacity-50 cursor-pointer"
                     >
-                      {submitting ? "Submitting..." : "Submit Recharge"}
+                      {submitting ? "Submitting..." : "Submit Payment Proof"}
                     </button>
                   </form>
                 )}
@@ -880,7 +1105,7 @@ function InvestContent() {
                           value={withdrawAmount}
                           onChange={(e) => setWithdrawAmount(e.target.value)}
                           placeholder="Min 500"
-                          className="w-full h-11 pl-8 pr-4 rounded-xl border border-[#D1D5DB] focus:border-[#00875F] focus:outline-none text-base font-bold text-[#111827] tabular-nums"
+                          className="w-full h-11 pl-8 pr-4 rounded-lg border border-[#D1D5DB] focus:border-[#5A298A] focus:outline-none text-base font-bold text-[#111827] tabular-nums"
                         />
                       </div>
                     </div>
@@ -897,7 +1122,7 @@ function InvestContent() {
                           </div>
                           <Link
                             href="/profile?tab=bank"
-                            className="text-xs font-bold text-[#00875F] hover:underline shrink-0"
+                            className="text-xs font-bold text-[#5A298A] hover:underline shrink-0"
                           >
                             + Add Bank
                           </Link>
@@ -906,7 +1131,7 @@ function InvestContent() {
                         <select
                           value={selectedBankId}
                           onChange={(e) => setSelectedBankId(e.target.value)}
-                          className="w-full h-10 px-3 rounded-xl border border-[#D1D5DB] focus:border-[#00875F] focus:outline-none text-xs font-semibold text-[#111827] bg-white"
+                          className="w-full h-10 px-3 rounded-lg border border-[#D1D5DB] focus:border-[#5A298A] focus:outline-none text-xs font-semibold text-[#111827] bg-white"
                         >
                           {bankAccounts.map((b) => (
                             <option key={b.id} value={b.id}>
@@ -920,12 +1145,24 @@ function InvestContent() {
                     <button
                       type="submit"
                       disabled={submitting || bankAccounts.length === 0}
-                      className="w-full h-11 rounded-xl bg-[#00875F] hover:bg-[#006E4E] text-white text-sm font-bold transition disabled:opacity-50 cursor-pointer"
+                      className="w-full h-11 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-sm font-bold transition disabled:opacity-50 cursor-pointer"
                     >
                       {submitting ? "Requesting..." : "Request Withdrawal"}
                     </button>
                   </form>
                 )}
+
+                <p className="text-[11px] text-[#9CA3AF] text-center leading-relaxed pt-1">
+                  By continuing, you agree to our{" "}
+                  <Link href="/terms" className="text-[#5A298A] hover:underline font-medium">
+                    Terms &amp; Conditions
+                  </Link>{" "}
+                  and{" "}
+                  <Link href="/privacy" className="text-[#5A298A] hover:underline font-medium">
+                    Privacy Policy
+                  </Link>
+                  .
+                </p>
               </div>
             </div>
           </div>
@@ -940,7 +1177,7 @@ export default function InvestPage() {
     <Suspense
       fallback={
         <UserAppShell>
-          <div className="max-w-[1140px] mx-auto px-6 py-12 text-sm text-[#6B7280]">
+          <div className="max-w-[1180px] mx-auto px-6 py-12 text-sm text-[#6B7280]">
             Loading Invest &amp; Earn...
           </div>
         </UserAppShell>

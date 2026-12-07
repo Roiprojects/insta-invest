@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, ensureSessionUser } from "@/lib/db";
 
 export async function GET() {
   const session = await getSession();
@@ -8,16 +8,18 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  ensureSessionUser(session);
+
   // Get active payment methods configured by Super Admin
   const paymentMethods = await db.paymentMethod.findMany();
   const upiMethod = paymentMethods.find((m: any) => m.isActive && m.type === "UPI") || {
     id: "pm-default",
     name: "Authorized UPI QR",
     type: "UPI",
-    upiId: "instaintrest@icici",
-    accountName: "Insta Intrest Capital Pvt. Ltd.",
-    qrCodeUrl: "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=upi://pay?pa=instaintrest@icici&pn=InstaIntrestCapital&cu=INR",
-    instructions: "Scan using any UPI app (GPay, PhonePe, Paytm), pay exact amount, and submit the 12-digit UTR.",
+    upiId: "instaintrest@okhdfcbank",
+    accountName: "Insta Interest Private Limited",
+    qrCodeUrl: "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=upi://pay?pa=instaintrest@okhdfcbank&pn=InstaInterest&cu=INR",
+    instructions: "Scan using any UPI app (GPay, PhonePe, Paytm), pay exact amount, attach your payment screenshot, and enter the exact 12-digit UTR.",
     minAmount: 500,
     maxAmount: 500000,
   };
@@ -42,17 +44,42 @@ export async function POST(request: Request) {
   }
 
   try {
+    ensureSessionUser(session);
+
     const { amount, utrNumber, proofImageUrl } = await request.json();
 
     const numAmount = Number(amount);
-    if (!numAmount || isNaN(numAmount) || numAmount < 500 || numAmount > 500000) {
-      return NextResponse.json({ error: "Recharge amount must be between ₹500 and ₹5,00,000." }, { status: 400 });
+    if (!Number.isFinite(numAmount) || numAmount < 500 || numAmount > 500000) {
+      return NextResponse.json(
+        { error: "Recharge amount must be between ₹500 and ₹5,00,000." },
+        { status: 400 }
+      );
     }
 
-    const cleanUtr = utrNumber ? utrNumber.toString().trim().toUpperCase() : "";
-    if (!/^[A-Z0-9-]{8,22}$/.test(cleanUtr)) {
+    // Strict exact 12-digit numeric UTR validation
+    const cleanUtr = utrNumber ? utrNumber.toString().trim() : "";
+    if (!/^\d{12}$/.test(cleanUtr)) {
       return NextResponse.json(
-        { error: "Please enter a valid 12-digit UTR / Bank Transaction Reference (8–22 alphanumeric characters)." },
+        { error: "UTR number must be exactly 12 numeric digits." },
+        { status: 400 }
+      );
+    }
+
+    // Require payment screenshot attachment (compressed base64 data URL or https URL)
+    const cleanProof = typeof proofImageUrl === "string" ? proofImageUrl.trim() : "";
+    const isValidDataImg = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(cleanProof);
+    const isValidHttpsImg = /^https:\/\/.+/.test(cleanProof);
+
+    if (!cleanProof || (!isValidDataImg && !isValidHttpsImg)) {
+      return NextResponse.json(
+        { error: "Please attach a valid payment confirmation screenshot (PNG, JPG, or WEBP)." },
+        { status: 400 }
+      );
+    }
+
+    if (cleanProof.length > 2_500_000) {
+      return NextResponse.json(
+        { error: "Screenshot file is too large. Please upload an image under 2 MB." },
         { status: 400 }
       );
     }
@@ -64,7 +91,7 @@ export async function POST(request: Request) {
 
     if (existing) {
       return NextResponse.json(
-        { error: "This UTR / Transaction reference has already been submitted for verification." },
+        { error: "This 12-digit UTR has already been submitted for verification." },
         { status: 400 }
       );
     }
@@ -74,7 +101,7 @@ export async function POST(request: Request) {
         userId: session.userId,
         amount: numAmount,
         utrNumber: cleanUtr,
-        proofImageUrl: proofImageUrl || "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=400&q=80",
+        proofImageUrl: cleanProof,
         paymentMethod: "UPI_QR",
         status: "PENDING",
       },
@@ -85,7 +112,7 @@ export async function POST(request: Request) {
       data: {
         userId: session.userId,
         title: "Recharge Submitted for Review",
-        message: `Your recharge request of ₹${numAmount.toLocaleString("en-IN")} with UTR ${cleanUtr} has been submitted. Our compliance desk will verify and credit your wallet.`,
+        message: `Your recharge request of ₹${numAmount.toLocaleString("en-IN")} with UTR ${cleanUtr} and payment screenshot has been submitted for verification.`,
         type: "PAYMENT",
       },
     });
@@ -96,7 +123,7 @@ export async function POST(request: Request) {
         ...recharge,
         amount: Number(recharge.amount),
       },
-      message: "Payment proof submitted successfully. Funds will be credited after admin verification.",
+      message: "Payment screenshot & 12-digit UTR submitted. Funds will be credited after admin verification.",
     });
   } catch (err: unknown) {
     console.error("Recharge submission error:", err);

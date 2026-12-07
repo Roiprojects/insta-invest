@@ -87,6 +87,7 @@ export default function UserAppShell({
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     setUser(null);
+    setBalance(null);
     setMenuOpen(false);
     router.push("/login");
     router.refresh();
@@ -95,11 +96,11 @@ export default function UserAppShell({
   const initial = (user?.fullName?.[0] || "I").toUpperCase();
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#111827] flex flex-col">
-      {/* ── Single Clean Groww / Upstox Top Navbar ── */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#E5E7EB]">
-        <div className="max-w-[1140px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          {/* Left: Brand + 3 Simple Tabs */}
+    <div className="min-h-screen bg-[#F7F8FA] text-[#111827] flex flex-col">
+      {/* ── Upstox-Style Clean White Top Navbar ── */}
+      <header className="sticky top-0 z-40 bg-white border-b border-[#EAECEF]">
+        <div className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          {/* Left: Brand Logo + 3 Horizontal Tabs */}
           <div className="flex items-center gap-8 h-full">
             <Logo href="/news" size="md" variant="default" />
 
@@ -118,13 +119,13 @@ export default function UserAppShell({
                     aria-current={active ? "page" : undefined}
                     className={`relative h-full px-4 flex items-center text-sm font-semibold transition-colors ${
                       active
-                        ? "text-[#00875F]"
+                        ? "text-[#5A298A]"
                         : "text-[#6B7280] hover:text-[#111827]"
                     }`}
                   >
                     {tab.label}
                     {active && (
-                      <span className="absolute bottom-0 left-3 right-3 h-[2.5px] rounded-t-full bg-[#00875F]" />
+                      <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-t-full bg-[#5A298A]" />
                     )}
                   </Link>
                 );
@@ -132,40 +133,40 @@ export default function UserAppShell({
             </nav>
           </div>
 
-          {/* Right: Wallet Pill + Bell + User Menu */}
+          {/* Right: Wallet Pill + Bell + Profile / Login */}
           <div className="flex items-center gap-2.5">
             {balance !== null && (
               <Link
                 href="/invest?action=add"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F3F4F6] hover:bg-[#ECFDF5] text-[#111827] hover:text-[#00875F] text-xs font-semibold transition tabular-nums"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F4EFFA] hover:bg-[#EAE0F6] text-[#5A298A] text-xs font-bold transition tabular-nums"
                 title="Wallet Balance"
               >
-                <Wallet className="w-3.5 h-3.5 text-[#00875F]" />
+                <Wallet className="w-3.5 h-3.5 text-[#5A298A]" />
                 <span>₹{balance.toLocaleString("en-IN")}</span>
               </Link>
             )}
 
             <Link
               href="/profile?tab=settings"
-              className="relative p-2 rounded-full text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition"
+              className="relative p-2 rounded-lg text-[#6B7280] hover:text-[#5A298A] hover:bg-[#F4EFFA] transition"
               aria-label="Notifications"
             >
               <Bell className="w-[18px] h-[18px]" strokeWidth={1.8} />
               {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#00875F]" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#5A298A]" />
               )}
             </Link>
 
             {!authChecked ? (
-              <div className="w-24 h-9 rounded-full bg-[#F3F4F6] animate-pulse" />
+              <div className="w-24 h-9 rounded-lg bg-[#F3F4F6] animate-pulse" />
             ) : user ? (
               <div ref={menuRef} className="relative">
                 <button
                   onClick={() => setMenuOpen((o) => !o)}
-                  className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-[#E5E7EB] hover:border-[#00875F]/40 bg-white transition cursor-pointer"
+                  className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-lg border border-[#E5E7EB] hover:border-[#5A298A]/40 bg-white transition cursor-pointer"
                   aria-expanded={menuOpen}
                 >
-                  <span className="w-7 h-7 rounded-full bg-[#00875F] text-white text-xs font-bold flex items-center justify-center">
+                  <span className="w-7 h-7 rounded-md bg-[#5A298A] text-white text-xs font-bold flex items-center justify-center">
                     {initial}
                   </span>
                   <span className="text-xs font-semibold text-[#111827]">
@@ -179,7 +180,7 @@ export default function UserAppShell({
                 </button>
 
                 {menuOpen && (
-                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl border border-[#E5E7EB] shadow-lg py-1.5 z-50">
+                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl border border-[#E8EBF0] shadow-lg py-1.5 z-50">
                     <div className="px-4 py-3 border-b border-[#F3F4F6]">
                       <p className="text-xs font-bold text-[#111827] truncate">
                         {user.fullName}
@@ -193,9 +194,9 @@ export default function UserAppShell({
                       <Link
                         href="/profile"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#374151] hover:bg-[#F4EFFA] hover:text-[#5A298A]"
                       >
-                        <User className="w-3.5 h-3.5 text-[#6B7280]" />
+                        <User className="w-3.5 h-3.5" />
                         Account &amp; KYC
                       </Link>
                       {(user.role === "ADMIN" || user.role === "SUPER_ADMIN") && (
@@ -203,18 +204,18 @@ export default function UserAppShell({
                           <Link
                             href="/admin"
                             onClick={() => setMenuOpen(false)}
-                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#374151] hover:bg-[#F4EFFA] hover:text-[#5A298A]"
                           >
-                            <Settings className="w-3.5 h-3.5 text-[#6B7280]" />
+                            <Settings className="w-3.5 h-3.5" />
                             Admin Panel
                           </Link>
                           {user.role === "SUPER_ADMIN" && (
                             <Link
                               href="/super-admin"
                               onClick={() => setMenuOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                              className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#374151] hover:bg-[#F4EFFA] hover:text-[#5A298A]"
                             >
-                              <Shield className="w-3.5 h-3.5 text-[#6B7280]" />
+                              <Shield className="w-3.5 h-3.5" />
                               Super Admin
                             </Link>
                           )}
@@ -237,7 +238,7 @@ export default function UserAppShell({
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00875F] hover:bg-[#006E4E] text-white text-xs font-semibold transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-semibold transition"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 Login
@@ -248,7 +249,25 @@ export default function UserAppShell({
       </header>
 
       {/* ── Main Content ── */}
-      <main className="flex-1 pb-20 md:pb-12">{children}</main>
+      <main className="flex-1 pb-20 md:pb-10">{children}</main>
+
+      {/* ── Clean Upstox-Style Minimal Footer ── */}
+      <footer className="hidden md:block bg-white border-t border-[#EAECEF] py-5">
+        <div className="max-w-[1180px] mx-auto px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4 text-xs text-[#6B7280]">
+          <span>© 2026 Insta Interest. All rights reserved.</span>
+          <div className="flex items-center gap-5">
+            <Link href="/terms" className="hover:text-[#5A298A] font-medium transition">
+              Terms &amp; Conditions
+            </Link>
+            <Link href="/privacy" className="hover:text-[#5A298A] font-medium transition">
+              Privacy Policy
+            </Link>
+            <Link href="/profile?tab=support" className="hover:text-[#5A298A] font-medium transition">
+              Help &amp; Support
+            </Link>
+          </div>
+        </div>
+      </footer>
 
       {/* ── Mobile Bottom Nav (3 clean tabs) ── */}
       <UserBottomNav />

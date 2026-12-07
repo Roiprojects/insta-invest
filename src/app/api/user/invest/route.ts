@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, ensureSessionUser } from "@/lib/db";
 
 export async function GET() {
   const session = await getSession();
@@ -9,6 +9,7 @@ export async function GET() {
   }
 
   try {
+    ensureSessionUser(session);
     const investments = await db.investment.findMany({
       where: { userId: session.userId },
     });
@@ -58,6 +59,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    const { wallet } = ensureSessionUser(session);
     const { amount } = await request.json();
     const numAmount = Number(amount);
 
@@ -66,14 +68,6 @@ export async function POST(request: Request) {
         { error: "Minimum investment amount is ₹1,000." },
         { status: 400 }
       );
-    }
-
-    const wallet = await db.wallet.findUnique({
-      where: { userId: session.userId },
-    });
-
-    if (!wallet) {
-      return NextResponse.json({ error: "Wallet not found" }, { status: 404 });
     }
 
     const currentBalance = Number(wallet.balance);
