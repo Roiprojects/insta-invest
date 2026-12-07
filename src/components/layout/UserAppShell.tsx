@@ -85,7 +85,7 @@ export default function UserAppShell({
   }, []);
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => { });
     setUser(null);
     setBalance(null);
     setMenuOpen(false);
@@ -97,8 +97,8 @@ export default function UserAppShell({
 
   return (
     <div className="min-h-screen bg-[#F7F8FA] text-[#111827] flex flex-col">
-      {/* ── Upstox-Style Clean White Top Navbar ── */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#EAECEF]">
+      {/* ── Upstox-Style Clean Frosted White Top Navbar ── */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#EAECEF] shadow-[0_1px_6px_rgba(16,24,40,0.04)]">
         <div className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           {/* Left: Brand Logo + 3 Horizontal Tabs */}
           <div className="flex items-center gap-8 h-full">
@@ -117,11 +117,10 @@ export default function UserAppShell({
                     key={tab.href}
                     href={tab.href}
                     aria-current={active ? "page" : undefined}
-                    className={`relative h-full px-4 flex items-center text-sm font-semibold transition-colors ${
-                      active
+                    className={`relative h-full px-4 flex items-center text-sm font-semibold transition-colors ${active
                         ? "text-[#5A298A]"
                         : "text-[#6B7280] hover:text-[#111827]"
-                    }`}
+                      }`}
                   >
                     {tab.label}
                     {active && (
@@ -138,7 +137,7 @@ export default function UserAppShell({
             {balance !== null && (
               <Link
                 href="/invest?action=add"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F4EFFA] hover:bg-[#EAE0F6] text-[#5A298A] text-xs font-bold transition tabular-nums"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#F4EFFA] hover:bg-[#EAE0F6] border border-[#E6DCF2] text-[#5A298A] text-xs font-bold transition tabular-nums"
                 title="Wallet Balance"
               >
                 <Wallet className="w-3.5 h-3.5 text-[#5A298A]" />
@@ -173,9 +172,8 @@ export default function UserAppShell({
                     Profile
                   </span>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 text-[#6B7280] transition-transform ${
-                      menuOpen ? "rotate-180" : ""
-                    }`}
+                    className={`w-3.5 h-3.5 text-[#6B7280] transition-transform ${menuOpen ? "rotate-180" : ""
+                      }`}
                   />
                 </button>
 
@@ -252,10 +250,14 @@ export default function UserAppShell({
       <main className="flex-1 pb-20 md:pb-10">{children}</main>
 
       {/* ── Clean Upstox-Style Minimal Footer ── */}
-      <footer className="hidden md:block bg-white border-t border-[#EAECEF] py-5">
+      <footer className="hidden md:block bg-white border-t border-[#EAECEF] py-6">
         <div className="max-w-[1180px] mx-auto px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4 text-xs text-[#6B7280]">
-          <span>© 2026 Insta Interest. All rights reserved.</span>
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-3">
+            <Logo href="/news" size="sm" variant="default" />
+            <span className="text-[#D1D5DB]">|</span>
+            <span>© 2026 Insta Interest. All rights reserved.</span>
+          </div>
+          <div className="flex items-center gap-6">
             <Link href="/terms" className="hover:text-[#5A298A] font-medium transition">
               Terms &amp; Conditions
             </Link>

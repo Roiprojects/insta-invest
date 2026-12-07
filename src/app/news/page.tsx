@@ -219,47 +219,103 @@ export default function NewsPage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filtered.map((article) => (
+          <div className="space-y-5">
+            {/* ── Featured Lead Story (when viewing All with no search filter) ── */}
+            {category === "All" && !search.trim() && filtered.length > 0 && (
               <article
-                key={article.id}
-                onClick={() => setSelected(article)}
-                className="group p-5 rounded-xl bg-white border border-[#E8EBF0] hover:border-[#5A298A]/45 hover:shadow-xs transition cursor-pointer flex gap-4 justify-between"
+                onClick={() => setSelected(filtered[0])}
+                className="group rounded-2xl bg-white border border-[#E8EBF0] hover:border-[#5A298A]/50 shadow-[0_2px_12px_rgba(16,24,40,0.04)] hover:shadow-[0_10px_28px_rgba(90,41,138,0.09)] transition-all duration-200 cursor-pointer overflow-hidden grid grid-cols-1 md:grid-cols-12"
               >
-                <div className="flex-1 min-w-0 flex flex-col justify-between space-y-2.5">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold">
-                      <span className="px-2 py-0.5 rounded bg-[#F4EFFA] text-[#5A298A]">
-                        {article.category || "Global"}
-                      </span>
-                      <span className="text-[#6B7280] truncate">{article.source}</span>
-                    </div>
-                    <h2 className="text-[15px] font-bold text-[#111827] group-hover:text-[#5A298A] transition-colors leading-snug line-clamp-2">
-                      {article.title}
-                    </h2>
-                    <p className="text-xs text-[#6B7280] leading-relaxed line-clamp-2">
-                      {article.summary}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 text-[11px] text-[#9CA3AF]">
-                    <Clock className="w-3 h-3" />
-                    <span>{formatDate(article.publishedAt)}</span>
-                  </div>
-                </div>
-
-                {article.imageUrl && (
-                  <div className="w-24 h-24 rounded-lg overflow-hidden bg-[#F3F4F6] shrink-0 self-center">
+                {filtered[0].imageUrl && (
+                  <div className="md:col-span-5 h-56 md:h-auto bg-[#F3F4F6] overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={article.imageUrl}
-                      alt=""
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      src={filtered[0].imageUrl}
+                      alt={filtered[0].title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                   </div>
                 )}
+                <div className={`${filtered[0].imageUrl ? "md:col-span-7" : "md:col-span-12"} p-6 sm:p-7 flex flex-col justify-between space-y-4`}>
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-semibold">
+                      <span className="px-2.5 py-0.5 rounded-md bg-[#5A298A] text-white text-[10px] font-bold uppercase tracking-wider">
+                        Top Story
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-[#F4EFFA] text-[#5A298A] text-[11px]">
+                        {filtered[0].category || "Global"}
+                      </span>
+                      <span className="text-[#6B7280]">{filtered[0].source}</span>
+                    </div>
+                    <h2 className="text-xl sm:text-2xl font-bold text-[#111827] group-hover:text-[#5A298A] transition-colors leading-snug">
+                      {filtered[0].title}
+                    </h2>
+                    <p className="text-sm text-[#4B5563] leading-relaxed line-clamp-3">
+                      {filtered[0].summary}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-[#F3F4F6]">
+                    <div className="flex items-center gap-1.5 text-xs text-[#9CA3AF]">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>{formatDate(filtered[0].publishedAt)}</span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#5A298A] group-hover:translate-x-0.5 transition-transform">
+                      Read brief
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </div>
               </article>
-            ))}
+            )}
+
+            {/* ── Crisp 2-Column Editorial Grid ── */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(category === "All" && !search.trim() ? filtered.slice(1) : filtered).map((article) => (
+                <article
+                  key={article.id}
+                  onClick={() => setSelected(article)}
+                  className="group p-5 rounded-xl bg-white border border-[#E8EBF0] hover:border-[#5A298A]/45 shadow-[0_1px_3px_rgba(16,24,40,0.03)] hover:shadow-[0_8px_24px_rgba(90,41,138,0.08)] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex gap-4 justify-between"
+                >
+                  <div className="flex-1 min-w-0 flex flex-col justify-between space-y-2.5">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 text-[11px] font-semibold">
+                        <span className="px-2 py-0.5 rounded bg-[#F4EFFA] text-[#5A298A]">
+                          {article.category || "Global"}
+                        </span>
+                        <span className="text-[#6B7280] truncate">{article.source}</span>
+                      </div>
+                      <h2 className="text-[15px] font-bold text-[#111827] group-hover:text-[#5A298A] transition-colors leading-snug line-clamp-2">
+                        {article.title}
+                      </h2>
+                      <p className="text-xs text-[#6B7280] leading-relaxed line-clamp-2">
+                        {article.summary}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <div className="flex items-center gap-1.5 text-[11px] text-[#9CA3AF]">
+                        <Clock className="w-3 h-3" />
+                        <span>{formatDate(article.publishedAt)}</span>
+                      </div>
+                      <span className="text-[11px] font-semibold text-[#5A298A] opacity-0 group-hover:opacity-100 transition-opacity">
+                        Read →
+                      </span>
+                    </div>
+                  </div>
+
+                  {article.imageUrl && (
+                    <div className="w-24 h-24 rounded-xl overflow-hidden bg-[#F3F4F6] shrink-0 self-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={article.imageUrl}
+                        alt=""
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
           </div>
         )}
       </div>

@@ -332,37 +332,46 @@ function AccountContent() {
           </div>
         ) : (
           <>
-            {/* ── Clean Profile Summary Strip ── */}
-            <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-[#5A298A] text-white text-lg font-bold flex items-center justify-center shrink-0">
-                  {(user.fullName?.[0] || "I").toUpperCase()}
-                </div>
-                <div>
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h1 className="text-lg font-bold text-[#111827]">{user.fullName}</h1>
-                    <KycBadge status={user.kycStatus || "PENDING"} />
+            {/* ── Elevated Upstox Profile Summary Banner ── */}
+            <div className="bg-white rounded-2xl border border-[#E8EBF0] shadow-[0_4px_20px_rgba(16,24,40,0.04)] overflow-hidden">
+              <div className="h-1.5 bg-gradient-to-r from-[#3A1660] via-[#5A298A] to-[#00B386]" />
+              <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-[#5A298A] to-[#7337AD] text-white text-lg font-bold flex items-center justify-center shrink-0 shadow-xs">
+                    {(user.fullName?.[0] || "I").toUpperCase()}
                   </div>
-                  <p className="text-xs text-[#6B7280] mt-0.5">
-                    {user.email} {user.uniqueId ? `· ${user.uniqueId}` : ""}
-                  </p>
+                  <div>
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <h1 className="text-lg font-bold text-[#111827]">{user.fullName}</h1>
+                      <KycBadge status={user.kycStatus || "PENDING"} />
+                    </div>
+                    <p className="text-xs text-[#6B7280] mt-0.5">
+                      {user.email} {user.uniqueId ? `· ${user.uniqueId}` : ""}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-4 sm:text-right">
-                <div>
-                  <p className="text-[11px] text-[#6B7280] font-medium">Wallet Balance</p>
-                  <p className="text-lg font-bold text-[#111827] tabular-nums">
-                    {fmt(Number(wallet.balance || 0))}
-                  </p>
+                <div className="flex flex-wrap items-center gap-3 sm:text-right">
+                  <div className="px-3.5 py-2 rounded-xl bg-[#F4EFFA]/70 border border-[#E6DCF2]">
+                    <p className="text-[10px] text-[#5A298A] font-bold uppercase tracking-wider">Wallet Balance</p>
+                    <p className="text-base font-bold text-[#111827] tabular-nums">
+                      {fmt(Number(wallet.balance || 0))}
+                    </p>
+                  </div>
+                  <Link
+                    href="/invest?action=add"
+                    className="px-3.5 py-2.5 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold transition"
+                  >
+                    + Add Money
+                  </Link>
+                  <button
+                    onClick={handleSignOut}
+                    className="px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-xs font-semibold text-[#4B5563] flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    Sign Out
+                  </button>
                 </div>
-                <button
-                  onClick={handleSignOut}
-                  className="px-3.5 py-2 rounded-lg border border-[#E5E7EB] hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-xs font-semibold text-[#4B5563] flex items-center gap-1.5 transition cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  Sign Out
-                </button>
               </div>
             </div>
 
@@ -401,9 +410,8 @@ function AccountContent() {
                       setTab(item.id);
                       setFeedback(null);
                     }}
-                    className={`relative pb-3 text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                      active ? "text-[#5A298A]" : "text-[#6B7280] hover:text-[#111827]"
-                    }`}
+                    className={`relative pb-3 text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${active ? "text-[#5A298A]" : "text-[#6B7280] hover:text-[#111827]"
+                      }`}
                   >
                     {item.label}
                     {active && (
@@ -489,11 +497,10 @@ function AccountContent() {
                           <button
                             key={f.id}
                             onClick={() => setTxnFilter(f.id)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                              txnFilter === f.id
-                                ? "bg-[#F4EFFA] text-[#5A298A]"
-                                : "bg-[#F3F4F6] text-[#4B5563] hover:bg-[#E5E7EB]"
-                            }`}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${txnFilter === f.id
+                              ? "bg-[#F4EFFA] text-[#5A298A]"
+                              : "bg-[#F3F4F6] text-[#4B5563] hover:bg-[#E5E7EB]"
+                              }`}
                           >
                             {f.label}
                           </button>

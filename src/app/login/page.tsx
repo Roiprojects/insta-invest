@@ -201,120 +201,102 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex" style={{ background: "#F5F8F9" }}>
-      {/* ── Left Panel (desktop only) ── */}
+    <div className="min-h-screen flex bg-[#F7F8FA]">
+      {/* ── Left Panel (Upstox Royal Purple Hero, desktop only) ── */}
       <div
-        className="hidden lg:flex lg:w-[45%] xl:w-[42%] flex-col justify-between p-10 relative overflow-hidden"
-        style={{ background: "linear-gradient(160deg, #004D38 0%, #00875F 100%)" }}
+        className="hidden lg:flex lg:w-[46%] xl:w-[44%] flex-col justify-between p-12 relative overflow-hidden"
+        style={{ background: "linear-gradient(145deg, #2D114D 0%, #5A298A 55%, #7337AD 100%)" }}
       >
-        {/* Decorative rings */}
-        <div
-          className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full border-2 opacity-10"
-          style={{ borderColor: "#F5C451" }}
-        />
-        <div
-          className="absolute -bottom-10 -left-10 w-52 h-52 rounded-full border opacity-10"
-          style={{ borderColor: "#F5C451" }}
-        />
-        <div
-          className="absolute top-1/3 -right-16 w-64 h-64 rounded-full border-2 opacity-10"
-          style={{ borderColor: "rgba(255,255,255,0.4)" }}
-        />
-        <div
-          className="absolute top-24 -right-8 w-36 h-36 rounded-full opacity-10"
-          style={{ background: "rgba(255,255,255,0.15)" }}
-        />
+        {/* Subtle ambient glows */}
+        <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-white/10 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-32 -left-20 w-80 h-80 rounded-full bg-[#00E09E]/15 blur-3xl pointer-events-none" />
 
         {/* Top: Logo */}
-        <div>
+        <div className="relative z-10">
           <Logo variant="light" href="/" size="lg" />
         </div>
 
-        {/* Middle: Tagline + bullets */}
-        <div className="space-y-8">
-          <div>
-            <h2
-              className="text-4xl xl:text-5xl font-bold leading-tight"
-              style={{
-                color: "#FFFFFF",
-                fontFamily: "Georgia, 'Times New Roman', serif",
-              }}
-            >
-              Grow your wealth with daily compounding
+        {/* Middle: Tagline + Glass Highlight */}
+        <div className="relative z-10 space-y-8">
+          <div className="space-y-3">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-[11px] font-bold uppercase tracking-wider text-white/95">
+              <span className="w-2 h-2 rounded-full bg-[#00E09E]" />
+              Simple · Transparent · Daily Compounding
+            </span>
+            <h2 className="text-4xl xl:text-[42px] font-bold leading-[1.15] tracking-tight text-white">
+              Smart wealth growth, simplified for every day.
             </h2>
-            <p className="mt-4 text-base" style={{ color: "rgba(255,255,255,0.72)" }}>
-              Your money works for you — every single day.
+            <p className="text-sm text-white/75 max-w-md leading-relaxed">
+              Track global market headlines, add funds via UPI in seconds, and compound your capital daily with full ledger visibility.
             </p>
           </div>
 
-          <ul className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 max-w-md">
+            <div className="p-4 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15">
+              <p className="text-[11px] font-semibold text-white/70 uppercase tracking-wider">Daily Rate</p>
+              <p className="text-2xl font-bold text-[#00E09E] mt-1 tabular-nums">0.15%</p>
+              <p className="text-[11px] text-white/65 mt-0.5">Compounded nightly</p>
+            </div>
+            <div className="p-4 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15">
+              <p className="text-[11px] font-semibold text-white/70 uppercase tracking-wider">Min. Start</p>
+              <p className="text-2xl font-bold text-white mt-1 tabular-nums">₹1,000</p>
+              <p className="text-[11px] text-white/65 mt-0.5">Fast UPI top-ups</p>
+            </div>
+          </div>
+
+          <ul className="space-y-3">
             {[
-              { icon: TrendingUp, text: "Daily 0.15% compounding returns" },
-              { icon: Sparkles, text: "Instant wallet top-up" },
-              { icon: ShieldCheck, text: "Secure & transparent" },
+              { icon: TrendingUp, text: "Automated nightly compounding at 23:59 IST" },
+              { icon: Sparkles, text: "12-digit UTR & receipt-verified wallet credits" },
+              { icon: ShieldCheck, text: "Direct Indian bank payouts & audit trail" },
             ].map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-3">
-                <span
-                  className="flex items-center justify-center w-9 h-9 rounded-full shrink-0"
-                  style={{ background: "rgba(255,255,255,0.15)" }}
-                >
-                  <Icon className="w-4 h-4" style={{ color: "#F5C451" }} />
+                <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/12 shrink-0">
+                  <Icon className="w-4 h-4 text-[#00E09E]" />
                 </span>
-                <span className="text-sm font-medium" style={{ color: "rgba(255,255,255,0.90)" }}>
-                  {text}
-                </span>
+                <span className="text-xs font-medium text-white/90">{text}</span>
               </li>
             ))}
           </ul>
         </div>
 
         {/* Bottom: trust badge */}
-        <div
-          className="flex items-center gap-2 text-xs"
-          style={{ color: "rgba(255,255,255,0.55)" }}
-        >
-          <ShieldCheck className="w-4 h-4" style={{ color: "#F5C451" }} />
-          End-to-end encrypted · Immutable ledger
+        <div className="relative z-10 flex items-center gap-2 text-xs text-white/60">
+          <ShieldCheck className="w-4 h-4 text-[#00E09E]" />
+          End-to-end encrypted sessions · Immutable double-entry ledger
         </div>
       </div>
 
       {/* ── Right Panel ── */}
-      <div
-        className="flex-1 flex flex-col items-center justify-center px-5 py-10 sm:px-10"
-        style={{ background: "#FFFFFF" }}
-      >
-        <div className="w-full max-w-md space-y-7">
+      <div className="flex-1 flex flex-col items-center justify-center px-5 py-10 sm:px-10 bg-white">
+        <div className="w-full max-w-[420px] space-y-6">
           {/* Mobile logo (hidden on desktop) */}
           <div className="flex justify-center lg:hidden">
             <Logo href="/" size="lg" />
           </div>
 
           {/* Heading */}
-          <div className="text-center">
-            <h1 className="text-3xl font-bold" style={{ color: "#101828" }}>
-              {authMode === "user_otp" ? "Welcome back" : "Admin Portal"}
+          <div className="text-center space-y-1.5">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight">
+              {authMode === "user_otp" ? "Sign in to Insta Interest" : "Admin Portal"}
             </h1>
-            <p className="mt-2 text-sm" style={{ color: "#64748B" }}>
+            <p className="text-sm text-[#6B7280]">
               {authMode === "user_otp"
-                ? "Sign in to your Insta Intrest account"
+                ? "Enter your email for an instant 6-digit OTP"
                 : "Operations & governance · Authorized access only"}
             </p>
           </div>
 
-          {/* Tabs */}
-          <div
-            className="grid grid-cols-2 p-1 rounded-xl"
-            style={{ background: "#F5F8F9", border: "1px solid #E2E8F0" }}
-          >
+          {/* Segmented Upstox Pill Tabs */}
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#F3F4F6] border border-[#E5E7EB]">
             <button
               type="button"
               onClick={() => { setAuthMode("user_otp"); setError(""); }}
-              className="py-2.5 text-xs font-semibold rounded-lg transition flex items-center justify-center gap-2"
-              style={
+              className={`py-2.5 text-xs font-bold rounded-lg transition flex items-center justify-center gap-2 cursor-pointer ${
                 authMode === "user_otp"
-                  ? { background: "#00875F", color: "#FFFFFF", boxShadow: "0 1px 4px rgba(0,135,95,0.25)" }
-                  : { color: "#64748B" }
-              }
+                  ? "bg-[#5A298A] text-white shadow-xs"
+                  : "text-[#6B7280] hover:text-[#111827]"
+              }`}
             >
               <Mail className="w-3.5 h-3.5" />
               Investor Login
@@ -322,12 +304,11 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => { setAuthMode("admin_creds"); setError(""); }}
-              className="py-2.5 text-xs font-semibold rounded-lg transition flex items-center justify-center gap-2"
-              style={
+              className={`py-2.5 text-xs font-bold rounded-lg transition flex items-center justify-center gap-2 cursor-pointer ${
                 authMode === "admin_creds"
-                  ? { background: "#F5C451", color: "#101828", boxShadow: "0 1px 4px rgba(245,196,81,0.3)" }
-                  : { color: "#64748B" }
-              }
+                  ? "bg-[#5A298A] text-white shadow-xs"
+                  : "text-[#6B7280] hover:text-[#111827]"
+              }`}
             >
               <KeyRound className="w-3.5 h-3.5" />
               Admin Login
@@ -335,14 +316,7 @@ export default function LoginPage() {
           </div>
 
           {/* Card */}
-          <div
-            className="rounded-2xl p-6 sm:p-8 space-y-5"
-            style={{
-              background: "#FFFFFF",
-              border: "1px solid #E2E8F0",
-              boxShadow: "0 1px 8px rgba(16,24,40,0.06)",
-            }}
-          >
+          <div className="rounded-2xl p-6 sm:p-7 space-y-5 bg-white border border-[#E8EBF0] shadow-[0_8px_30px_rgb(16,24,40,0.06)]">
             {/* Error & Success Alerts */}
             {error && (
               <div
@@ -419,7 +393,7 @@ export default function LoginPage() {
                     <button
                       type="submit"
                       disabled={loading || !email}
-                      className="w-full btn-emerald py-3 text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+                      className="w-full py-3 rounded-xl bg-[#5A298A] hover:bg-[#491E73] text-white text-sm font-bold transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer shadow-xs"
                     >
                       {loading ? (
                         <>
@@ -531,7 +505,7 @@ export default function LoginPage() {
                     <button
                       type="submit"
                       disabled={loading || otpDigits.join("").length !== 6}
-                      className="w-full btn-emerald py-3 text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+                      className="w-full py-3 rounded-xl bg-[#5A298A] hover:bg-[#491E73] text-white text-sm font-bold transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer shadow-xs"
                     >
                       {loading ? (
                         <>
@@ -629,7 +603,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={loading || !adminEmail || !adminPassword}
-                  className="w-full btn-emerald py-3 text-sm flex items-center justify-center gap-2 mt-2 disabled:opacity-60"
+                  className="w-full py-3 rounded-xl bg-[#5A298A] hover:bg-[#491E73] text-white text-sm font-bold transition flex items-center justify-center gap-2 mt-2 disabled:opacity-50 cursor-pointer shadow-xs"
                 >
                   {loading ? (
                     <>

@@ -425,46 +425,65 @@ function InvestContent() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* ── LEFT COLUMN (7 cols): Portfolio + Tabs + Educational Content ── */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Clean Upstox Portfolio Card */}
-            <div className="bg-white rounded-xl border border-[#E8EBF0] p-6">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#6B7280] uppercase tracking-wider">
-                  Total Portfolio Value
-                </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ECFDF5] text-[#00875F] text-xs font-bold">
-                  <TrendingUp className="w-3.5 h-3.5" />
-                  +{dailyRate}% daily
-                </span>
-              </div>
-
-              <div className="mt-2 text-3xl sm:text-4xl font-bold text-[#111827] tabular-nums tracking-tight">
-                {fmt(totalPortfolio)}
-              </div>
-
-              <div className="grid grid-cols-3 gap-4 mt-6 pt-5 border-t border-[#F3F4F6]">
-                <div>
-                  <p className="text-xs text-[#6B7280]">Invested</p>
-                  <p className="text-sm sm:text-base font-bold text-[#111827] tabular-nums mt-0.5">
-                    {fmt(investedPrincipal)}
-                  </p>
+            {/* Flagship Upstox Portfolio Card */}
+            <div className="bg-white rounded-2xl border border-[#E8EBF0] shadow-[0_4px_20px_rgba(16,24,40,0.04)] overflow-hidden">
+              <div className="h-1 bg-gradient-to-r from-[#5A298A] via-[#7C3AED] to-[#00B386]" />
+              <div className="p-6">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#6B7280] uppercase tracking-wider">
+                    Total Portfolio Value
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0]/60 text-[#00875F] text-xs font-bold">
+                    <TrendingUp className="w-3.5 h-3.5" />
+                    +{dailyRate}% daily
+                  </span>
                 </div>
-                <div>
-                  <p className="text-xs text-[#6B7280]">Total Returns</p>
-                  <p className="text-sm sm:text-base font-bold text-[#00875F] tabular-nums mt-0.5">
-                    +{fmt(totalReturns)}
-                  </p>
+
+                <div className="mt-2.5 text-3xl sm:text-4xl font-bold text-[#111827] tabular-nums tracking-tight">
+                  {fmt(totalPortfolio)}
                 </div>
-                <div>
-                  <p className="text-xs text-[#6B7280]">Wallet</p>
-                  <p className="text-sm sm:text-base font-bold text-[#5A298A] tabular-nums mt-0.5">
-                    {fmt(balance)}
-                  </p>
+
+                {/* Proportional allocation bar */}
+                {totalPortfolio > 0 && (
+                  <div className="mt-4 space-y-1.5">
+                    <div className="h-2 w-full rounded-full bg-[#F3F4F6] overflow-hidden flex">
+                      <div
+                        className="h-full bg-[#5A298A] transition-all duration-500"
+                        style={{ width: `${Math.min(100, (investedPrincipal / totalPortfolio) * 100)}%` }}
+                      />
+                      <div
+                        className="h-full bg-[#00B386] transition-all duration-500"
+                        style={{ width: `${Math.min(100, (totalReturns / totalPortfolio) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-3 gap-3 mt-6 pt-5 border-t border-[#F3F4F6]">
+                  <div className="p-3 rounded-xl bg-[#F9FAFB] border border-[#F3F4F6]">
+                    <p className="text-[11px] font-medium text-[#6B7280]">Invested</p>
+                    <p className="text-sm sm:text-base font-bold text-[#111827] tabular-nums mt-0.5">
+                      {fmt(investedPrincipal)}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#ECFDF5]/50 border border-[#D1FAE5]/70">
+                    <p className="text-[11px] font-medium text-[#00875F]">Total Returns</p>
+                    <p className="text-sm sm:text-base font-bold text-[#00875F] tabular-nums mt-0.5">
+                      +{fmt(totalReturns)}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#F4EFFA]/60 border border-[#E6DCF2]/70">
+                    <p className="text-[11px] font-medium text-[#5A298A]">Wallet</p>
+                    <p className="text-sm sm:text-base font-bold text-[#5A298A] tabular-nums mt-0.5">
+                      {fmt(balance)}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Clean Underlined Section Tabs */}
-            <div className="bg-white rounded-xl border border-[#E8EBF0] overflow-hidden">
+            <div className="bg-white rounded-2xl border border-[#E8EBF0] shadow-[0_2px_12px_rgba(16,24,40,0.03)] overflow-hidden">
               <div className="flex items-center gap-6 px-6 border-b border-[#EAECEF]">
                 {(
                   [
@@ -598,8 +617,30 @@ function InvestContent() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl bg-[#F9FAFB] border border-[#F3F4F6] p-4 space-y-2.5 text-sm">
-                      <div className="flex justify-between">
+                    <div className="rounded-xl bg-[#F9FAFB] border border-[#E8EBF0] p-4 space-y-3 text-sm">
+                      {/* Visual Growth Bar */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] font-semibold">
+                          <span className="text-[#5A298A]">
+                            Principal ({Math.round((calcPrincipal / calcFinal) * 100)}%)
+                          </span>
+                          <span className="text-[#00875F]">
+                            Returns (+{((calcProfit / calcPrincipal) * 100).toFixed(1)}%)
+                          </span>
+                        </div>
+                        <div className="h-2.5 w-full rounded-full bg-[#E5E7EB] overflow-hidden flex">
+                          <div
+                            className="h-full bg-[#5A298A] transition-all duration-300"
+                            style={{ width: `${(calcPrincipal / calcFinal) * 100}%` }}
+                          />
+                          <div
+                            className="h-full bg-[#00B386] transition-all duration-300"
+                            style={{ width: `${(calcProfit / calcFinal) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex justify-between pt-1">
                         <span className="text-[#6B7280]">Invested Amount</span>
                         <span className="font-semibold text-[#111827] tabular-nums">
                           {fmt(calcPrincipal)}
@@ -698,7 +739,7 @@ function InvestContent() {
             </div>
 
             {/* ── Rich Educational Content: How Daily Compounding Works ── */}
-            <div className="bg-white rounded-xl border border-[#E8EBF0] p-6 space-y-5">
+            <div className="bg-white rounded-2xl border border-[#E8EBF0] shadow-[0_2px_12px_rgba(16,24,40,0.03)] p-6 space-y-5">
               <div>
                 <h2 className="text-base font-bold text-[#111827]">
                   How Insta Interest Works
@@ -709,31 +750,40 @@ function InvestContent() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#F3F4F6] space-y-2">
-                  <div className="w-8 h-8 rounded-lg bg-[#F4EFFA] text-[#5A298A] flex items-center justify-center">
-                    <Wallet className="w-4 h-4" />
+                <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#F3F4F6] hover:border-[#5A298A]/30 transition space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="w-8 h-8 rounded-lg bg-[#F4EFFA] text-[#5A298A] flex items-center justify-center">
+                      <Wallet className="w-4 h-4" />
+                    </div>
+                    <span className="text-[10px] font-bold text-[#9CA3AF] tracking-wider">STEP 01</span>
                   </div>
-                  <h3 className="text-xs font-bold text-[#111827]">1. Top-Up via UPI</h3>
+                  <h3 className="text-xs font-bold text-[#111827]">Top-Up via UPI</h3>
                   <p className="text-[11px] text-[#6B7280] leading-relaxed">
                     Transfer ₹500–₹5,00,000 to our official UPI ID, enter your 12-digit UTR, and attach the payment screenshot.
                   </p>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#F3F4F6] space-y-2">
-                  <div className="w-8 h-8 rounded-lg bg-[#ECFDF5] text-[#00875F] flex items-center justify-center">
-                    <Sparkles className="w-4 h-4" />
+                <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#F3F4F6] hover:border-[#00875F]/30 transition space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="w-8 h-8 rounded-lg bg-[#ECFDF5] text-[#00875F] flex items-center justify-center">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <span className="text-[10px] font-bold text-[#9CA3AF] tracking-wider">STEP 02</span>
                   </div>
-                  <h3 className="text-xs font-bold text-[#111827]">2. Compound Daily</h3>
+                  <h3 className="text-xs font-bold text-[#111827]">Compound Daily</h3>
                   <p className="text-[11px] text-[#6B7280] leading-relaxed">
                     Allocate ₹1,000+ from your wallet into an active plan. Returns accrue nightly at {dailyRate}% per day.
                   </p>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#F3F4F6] space-y-2">
-                  <div className="w-8 h-8 rounded-lg bg-[#F4EFFA] text-[#5A298A] flex items-center justify-center">
-                    <ShieldCheck className="w-4 h-4" />
+                <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#F3F4F6] hover:border-[#5A298A]/30 transition space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="w-8 h-8 rounded-lg bg-[#F4EFFA] text-[#5A298A] flex items-center justify-center">
+                      <ShieldCheck className="w-4 h-4" />
+                    </div>
+                    <span className="text-[10px] font-bold text-[#9CA3AF] tracking-wider">STEP 03</span>
                   </div>
-                  <h3 className="text-xs font-bold text-[#111827]">3. Bank Payouts</h3>
+                  <h3 className="text-xs font-bold text-[#111827]">Bank Payouts</h3>
                   <p className="text-[11px] text-[#6B7280] leading-relaxed">
                     Link your verified Indian bank account and withdraw ₹500–₹1,00,000 seamlessly with full ledger records.
                   </p>
@@ -770,38 +820,37 @@ function InvestContent() {
 
           {/* ── RIGHT COLUMN (5 cols): Sticky Upstox Order Box ── */}
           <div className="lg:col-span-5 lg:sticky lg:top-24">
-            <div className="bg-white rounded-xl border border-[#E8EBF0] overflow-hidden shadow-xs">
-              {/* Order Box 3 Tabs */}
-              <div className="grid grid-cols-3 border-b border-[#EAECEF]">
-                {(
-                  [
-                    { id: "invest", label: "Invest" },
-                    { id: "add", label: "Add Money" },
-                    { id: "withdraw", label: "Withdraw" },
-                  ] as const
-                ).map((tab) => {
-                  const active = orderTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        setOrderTab(tab.id);
-                        setFeedback(null);
-                      }}
-                      className={`relative py-3.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
-                        active
-                          ? "text-[#5A298A]"
-                          : "text-[#6B7280] hover:text-[#111827]"
-                      }`}
-                    >
-                      {tab.label}
-                      {active && (
-                        <span className="absolute bottom-0 inset-x-0 h-[3px] bg-[#5A298A]" />
-                      )}
-                    </button>
-                  );
-                })}
+            <div className="bg-white rounded-2xl border border-[#E8EBF0] overflow-hidden shadow-[0_8px_30px_rgba(16,24,40,0.06)]">
+              {/* Segmented Upstox Pill Header */}
+              <div className="p-3 border-b border-[#F3F4F6] bg-[#FAFAFC]">
+                <div className="grid grid-cols-3 p-1 rounded-xl bg-[#EFEFF4]">
+                  {(
+                    [
+                      { id: "invest", label: "Invest" },
+                      { id: "add", label: "Add Money" },
+                      { id: "withdraw", label: "Withdraw" },
+                    ] as const
+                  ).map((tab) => {
+                    const active = orderTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          setOrderTab(tab.id);
+                          setFeedback(null);
+                        }}
+                        className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          active
+                            ? "bg-white text-[#5A298A] shadow-xs"
+                            : "text-[#6B7280] hover:text-[#111827]"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="p-6 space-y-5">
@@ -1011,6 +1060,14 @@ function InvestContent() {
                             : "border-[#D1D5DB] focus:border-[#5A298A]"
                         }`}
                       />
+                      <div className="mt-1.5 h-1 w-full rounded-full bg-[#F3F4F6] overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-200 ${
+                            utr.length === 12 ? "bg-[#00875F]" : "bg-[#5A298A]"
+                          }`}
+                          style={{ width: `${(utr.length / 12) * 100}%` }}
+                        />
+                      </div>
                     </div>
 
                     {/* Payment Screenshot Attachment */}
