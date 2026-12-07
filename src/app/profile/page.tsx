@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import UserAppShell from "@/components/layout/UserAppShell";
@@ -21,7 +21,36 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Receipt,
+  Upload,
+  X,
 } from "lucide-react";
+
+function compressKycImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file."));
+      img.onload = () => {
+        const maxW = 900;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 type SimpleTab = "overview" | "transactions" | "bank" | "support" | "settings";
 
@@ -75,6 +104,15 @@ function AccountContent() {
   const [loggedIn, setLoggedIn] = useState(true);
   const [data, setData] = useState<any>(null);
 
+  // KYC Verification state
+  const kycFileRef = useRef<HTMLInputElement | null>(null);
+  const [kycDocType, setKycDocType] = useState<"PAN" | "AADHAAR" | "PASSPORT" | "DRIVING_LICENSE">("PAN");
+  const [kycDocNumber, setKycDocNumber] = useState("");
+  const [kycFullName, setKycFullName] = useState("");
+  const [kycDocUrl, setKycDocUrl] = useState("");
+  const [kycFileName, setKycFileName] = useState("");
+  const [kycSubmitting, setKycSubmitting] = useState(false);
+
   // Add Bank state
   const [bankName, setBankName] = useState("");
   const [ifscHint, setIfscHint] = useState("HDFC0000060");
@@ -117,6 +155,7 @@ function AccountContent() {
 
   const user = data?.user || { fullName: "Investor", email: "", uniqueId: "", kycStatus: "PENDING" };
   const wallet = data?.wallet || { balance: 0, totalEarnings: 0 };
+  const latestKyc = (data?.kycDocs && data.kycDocs[0]) || null;
   const bankAccounts = data?.bankAccounts || [];
   const deposits = data?.deposits || [];
   const withdrawals = data?.withdrawals || [];
@@ -131,20 +170,84 @@ function AccountContent() {
     router.refresh();
   };
 
-  const handleSubmitKyc = async () => {
+  const handleKycPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setFeedback(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setFeedback({ type: "error", text: "Please upload a PNG, JPG, or WEBP photo of your ID." });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFeedback({ type: "error", text: "ID document image must be under 5 MB." });
+      return;
+    }
+    try {
+      const compressed = await compressKycImage(file);
+      setKycDocUrl(compressed);
+      setKycFileName(file.name);
+    } catch {
+      setFeedback({ type: "error", text: "Could not process image. Try another file." });
+    }
+  };
+
+  const handleSubmitKyc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+
+    const cleanName = (kycFullName || user.fullName || "").trim();
+    const cleanNum = kycDocNumber.trim().toUpperCase().replace(/\s+/g, "");
+
+    if (cleanName.length < 3) {
+      setFeedback({ type: "error", text: "Enter your full name as printed on your ID (min 3 chars)." });
+      return;
+    }
+    if (kycDocType === "PAN" && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(cleanNum)) {
+      setFeedback({ type: "error", text: "Invalid PAN number. Format: 5 letters + 4 digits + 1 letter (e.g. ABCDE1234F)." });
+      return;
+    }
+    if (kycDocType === "AADHAAR" && !/^\d{12}$/.test(cleanNum)) {
+      setFeedback({ type: "error", text: "Invalid Aadhaar number. Must be exactly 12 digits." });
+      return;
+    }
+    if (kycDocType === "PASSPORT" && !/^[A-Z][0-9]{7}$/.test(cleanNum)) {
+      setFeedback({ type: "error", text: "Invalid Passport number (1 letter + 7 digits, e.g. Z1234567)." });
+      return;
+    }
+    if (kycDocType === "DRIVING_LICENSE" && !/^[A-Z0-9-]{10,20}$/.test(cleanNum)) {
+      setFeedback({ type: "error", text: "Invalid Driving License number (10–20 characters)." });
+      return;
+    }
+    if (!kycDocUrl) {
+      setFeedback({ type: "error", text: "Please attach a clear photo of your ID document." });
+      return;
+    }
+
+    setKycSubmitting(true);
     try {
       const res = await fetch("/api/user/profile-hub", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "SUBMIT_KYC" }),
+        body: JSON.stringify({
+          action: "SUBMIT_KYC",
+          documentType: kycDocType,
+          documentNumber: cleanNum,
+          fullName: cleanName,
+          documentUrl: kycDocUrl,
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "KYC submission failed.");
-      setFeedback({ type: "success", text: "KYC request submitted for review." });
+      setFeedback({ type: "success", text: `${kycDocType} (${cleanNum}) submitted for KYC verification.` });
+      setKycDocNumber("");
+      setKycDocUrl("");
+      setKycFileName("");
+      if (kycFileRef.current) kycFileRef.current.value = "";
       loadHub();
     } catch (err: unknown) {
       setFeedback({ type: "error", text: err instanceof Error ? err.message : "Failed to submit KYC." });
+    } finally {
+      setKycSubmitting(false);
     }
   };
 
@@ -455,8 +558,8 @@ function AccountContent() {
                       </div>
                     </div>
 
-                    <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 flex flex-col justify-between gap-4">
-                      <div className="space-y-2">
+                    <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 space-y-4">
+                      <div className="space-y-1.5">
                         <div className="flex items-center justify-between">
                           <h2 className="text-sm font-bold text-[#111827] flex items-center gap-2">
                             <ShieldCheck className="w-4 h-4 text-[#00875F]" />
@@ -467,17 +570,171 @@ function AccountContent() {
                         <p className="text-xs text-[#6B7280] leading-relaxed">
                           {user.kycStatus === "APPROVED"
                             ? "Your identity is verified. Full investment and withdrawal limits are enabled."
-                            : "Verify your account to enable uninterrupted bank withdrawals and higher limits."}
+                            : user.kycStatus === "UNDER_REVIEW"
+                            ? "Your KYC document is currently under compliance review."
+                            : "Enter your government ID details and upload a clear photo to verify your account."}
                         </p>
                       </div>
 
-                      {user.kycStatus !== "APPROVED" && (
-                        <button
-                          onClick={handleSubmitKyc}
-                          className="w-full py-2.5 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold transition cursor-pointer"
-                        >
-                          Submit KYC for Verification
-                        </button>
+                      {latestKyc && (user.kycStatus === "APPROVED" || user.kycStatus === "UNDER_REVIEW") ? (
+                        <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-2 text-xs">
+                          <div className="flex justify-between">
+                            <span className="text-[#6B7280]">Document Type</span>
+                            <span className="font-bold text-[#111827]">{latestKyc.documentType}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-[#6B7280]">Document Number</span>
+                            <span className="font-mono font-bold text-[#111827]">{latestKyc.documentNumber}</span>
+                          </div>
+                          {latestKyc.documentUrl && (
+                            <div className="pt-2 flex items-center gap-3">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={latestKyc.documentUrl}
+                                alt="Submitted KYC document"
+                                className="w-14 h-14 rounded-lg object-cover border border-[#E5E7EB] bg-white"
+                              />
+                              <span className="text-[11px] text-[#00875F] font-semibold">
+                                Document photo attached ✓
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <form onSubmit={handleSubmitKyc} className="space-y-3.5 pt-1">
+                          <div>
+                            <label className="block text-xs font-semibold text-[#374151] mb-1">
+                              Full Name (as on ID)
+                            </label>
+                            <input
+                              type="text"
+                              value={kycFullName}
+                              onChange={(e) => setKycFullName(e.target.value)}
+                              placeholder={user.fullName && user.fullName !== "Investor" ? user.fullName : "Enter your full legal name"}
+                              className="w-full h-10 px-3 rounded-xl border border-[#D1D5DB] focus:border-[#5A298A] focus:outline-none text-sm"
+                              required
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-[#374151] mb-1">
+                              Document Type
+                            </label>
+                            <select
+                              value={kycDocType}
+                              onChange={(e) => {
+                                setKycDocType(e.target.value as any);
+                                setKycDocNumber("");
+                              }}
+                              className="w-full h-10 px-3 rounded-xl border border-[#D1D5DB] focus:border-[#5A298A] focus:outline-none text-xs font-semibold text-[#111827] bg-white"
+                            >
+                              <option value="PAN">PAN Card (10 Characters)</option>
+                              <option value="AADHAAR">Aadhaar Card (12 Digits)</option>
+                              <option value="PASSPORT">Indian Passport (8 Characters)</option>
+                              <option value="DRIVING_LICENSE">Driving License</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="text-xs font-semibold text-[#374151]">
+                                Document Number
+                              </label>
+                              <span className="text-[11px] text-[#6B7280]">
+                                {kycDocType === "PAN"
+                                  ? "e.g. ABCDE1234F"
+                                  : kycDocType === "AADHAAR"
+                                  ? `${kycDocNumber.length}/12 digits`
+                                  : kycDocType === "PASSPORT"
+                                  ? "e.g. Z1234567"
+                                  : "10–20 chars"}
+                              </span>
+                            </div>
+                            <input
+                              type="text"
+                              inputMode={kycDocType === "AADHAAR" ? "numeric" : "text"}
+                              maxLength={kycDocType === "PAN" ? 10 : kycDocType === "AADHAAR" ? 12 : kycDocType === "PASSPORT" ? 8 : 20}
+                              value={kycDocNumber}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (kycDocType === "AADHAAR") {
+                                  setKycDocNumber(val.replace(/\D/g, "").slice(0, 12));
+                                } else {
+                                  setKycDocNumber(val.toUpperCase().replace(/[^A-Z0-9-]/g, ""));
+                                }
+                              }}
+                              placeholder={
+                                kycDocType === "PAN"
+                                  ? "Enter 10-character PAN (ABCDE1234F)"
+                                  : kycDocType === "AADHAAR"
+                                  ? "Enter 12-digit Aadhaar number"
+                                  : kycDocType === "PASSPORT"
+                                  ? "Enter Passport number (Z1234567)"
+                                  : "Enter Driving License number"
+                              }
+                              className="w-full h-10 px-3 rounded-xl border border-[#D1D5DB] focus:border-[#5A298A] focus:outline-none text-sm font-mono uppercase"
+                              required
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-[#374151] mb-1">
+                              Upload ID Photo <span className="text-red-500">*</span>
+                            </label>
+                            <input
+                              ref={kycFileRef}
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              onChange={handleKycPhotoChange}
+                              className="hidden"
+                            />
+                            {kycDocUrl ? (
+                              <div className="p-2.5 rounded-xl border border-[#00875F]/30 bg-[#ECFDF5]/40 flex items-center gap-3">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={kycDocUrl}
+                                  alt="ID preview"
+                                  className="w-12 h-12 rounded-lg object-cover border border-[#E5E7EB] bg-white shrink-0"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs font-bold text-[#111827] truncate">
+                                    {kycFileName || "ID photo attached"}
+                                  </p>
+                                  <p className="text-[11px] text-[#00875F] font-semibold">Ready ✓</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setKycDocUrl("");
+                                    setKycFileName("");
+                                    if (kycFileRef.current) kycFileRef.current.value = "";
+                                  }}
+                                  className="p-1.5 rounded-lg text-[#6B7280] hover:text-red-600 cursor-pointer"
+                                  aria-label="Remove ID photo"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => kycFileRef.current?.click()}
+                                className="w-full py-3.5 px-4 rounded-xl border border-dashed border-[#C4B5FD] bg-[#F9FAFB] hover:bg-[#F4EFFA]/60 hover:border-[#5A298A] transition flex items-center justify-center gap-2 text-xs font-semibold text-[#5A298A] cursor-pointer"
+                              >
+                                <Upload className="w-4 h-4" />
+                                Attach {kycDocType} Photo (PNG/JPG, max 5 MB)
+                              </button>
+                            )}
+                          </div>
+
+                          <button
+                            type="submit"
+                            disabled={kycSubmitting}
+                            className="w-full py-2.5 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                          >
+                            {kycSubmitting ? "Submitting KYC..." : "Submit KYC for Verification"}
+                          </button>
+                        </form>
                       )}
                     </div>
                   </div>

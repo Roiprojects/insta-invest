@@ -68,6 +68,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    ensureSessionUser(session);
     const body = await request.json();
     const { action, ...payload } = body;
 
@@ -102,22 +103,86 @@ export async function POST(request: Request) {
     }
 
     if (action === "SUBMIT_KYC") {
-      const { documentType, documentNumber, documentUrl } = payload;
-      if (!documentType || !documentNumber) {
-        return NextResponse.json({ error: "Document type and number are required" }, { status: 400 });
+      const { documentType, documentNumber, fullName, documentUrl } = payload;
+      const cleanType = (documentType || "").toString().trim().toUpperCase();
+      const cleanNumber = (documentNumber || "").toString().trim().toUpperCase().replace(/\s+/g, "");
+      const cleanName = (fullName || "").toString().trim();
+
+      const allowedTypes = ["PAN", "AADHAAR", "PASSPORT", "DRIVING_LICENSE"];
+      if (!allowedTypes.includes(cleanType)) {
+        return NextResponse.json(
+          { error: "Please select a valid document type (PAN, Aadhaar, Passport, or Driving License)." },
+          { status: 400 }
+        );
       }
+
+      if (cleanName && cleanName.length < 3) {
+        return NextResponse.json(
+          { error: "Full name on ID must be at least 3 characters." },
+          { status: 400 }
+        );
+      }
+
+      if (cleanType === "PAN" && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(cleanNumber)) {
+        return NextResponse.json(
+          { error: "Invalid PAN format. Must be 10 characters (e.g. ABCDE1234F)." },
+          { status: 400 }
+        );
+      }
+      if (cleanType === "AADHAAR" && !/^\d{12}$/.test(cleanNumber)) {
+        return NextResponse.json(
+          { error: "Invalid Aadhaar number. Must be exactly 12 digits." },
+          { status: 400 }
+        );
+      }
+      if (cleanType === "PASSPORT" && !/^[A-Z][0-9]{7}$/.test(cleanNumber)) {
+        return NextResponse.json(
+          { error: "Invalid Indian Passport number (1 letter + 7 digits, e.g. Z1234567)." },
+          { status: 400 }
+        );
+      }
+      if (cleanType === "DRIVING_LICENSE" && !/^[A-Z0-9-]{10,20}$/.test(cleanNumber)) {
+        return NextResponse.json(
+          { error: "Invalid Driving License number (10–20 alphanumeric characters)." },
+          { status: 400 }
+        );
+      }
+
+      const cleanDocUrl = typeof documentUrl === "string" ? documentUrl.trim() : "";
+      const isValidImg =
+        /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(cleanDocUrl) ||
+        /^https:\/\/.+/.test(cleanDocUrl);
+      if (!cleanDocUrl || !isValidImg) {
+        return NextResponse.json(
+          { error: "Please upload a clear photo of your ID document (PNG, JPG, or WEBP)." },
+          { status: 400 }
+        );
+      }
+
       const kyc = await db.kycDocument.create({
         data: {
           userId: session.userId,
-          documentType,
-          documentNumber,
-          documentUrl: documentUrl || "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=400&q=80",
-          status: "APPROVED",
+          documentType: cleanType,
+          documentNumber: cleanNumber,
+          fullName: cleanName || session.fullName,
+          documentUrl: cleanDocUrl,
+          status: "UNDER_REVIEW",
         },
       });
       await db.user.update({
         where: { id: session.userId },
-        data: { kycStatus: "APPROVED" },
+        data: {
+          kycStatus: "UNDER_REVIEW",
+          ...(cleanName ? { fullName: cleanName } : {}),
+        },
+      });
+      await db.notification.create({
+        data: {
+          userId: session.userId,
+          title: "KYC Documents Submitted",
+          message: `Your ${cleanType} (${cleanNumber}) has been submitted for verification.`,
+          type: "INFO",
+        },
       });
       return NextResponse.json({ success: true, kyc });
     }

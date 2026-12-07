@@ -18,6 +18,8 @@ interface KycDoc {
   userId: string;
   documentType?: string;
   documentNumber?: string;
+  documentUrl?: string;
+  fullName?: string;
   status: string;
   createdAt: string;
 }
@@ -187,9 +189,22 @@ export default function AdminKycPage() {
                       {user.email} · Joined {new Date(user.createdAt).toLocaleDateString("en-IN")}
                     </p>
                     {doc && (
-                      <p className="text-xs text-[#334155] font-medium">
-                        Document: {doc.documentType || "ID Proof"} ({doc.documentNumber || "Uploaded"})
-                      </p>
+                      <div className="mt-2 flex items-center gap-3 flex-wrap">
+                        <p className="text-xs text-[#334155] font-medium">
+                          Document: <span className="font-bold">{doc.documentType || "ID Proof"}</span> ·{" "}
+                          <span className="font-mono font-semibold">{doc.documentNumber || "Uploaded"}</span>
+                        </p>
+                        {doc.documentUrl && (
+                          <a
+                            href={doc.documentUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs font-semibold text-[#5A298A] hover:underline"
+                          >
+                            View ID Image →
+                          </a>
+                        )}
+                      </div>
                     )}
                   </div>
 
