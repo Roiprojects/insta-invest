@@ -2,550 +2,265 @@
 
 import { useState, useEffect, useCallback } from "react";
 import UserAppShell from "@/components/layout/UserAppShell";
-import DesktopTopHeader from "@/components/layout/DesktopTopHeader";
-import {
-  Globe,
-  Clock,
-  ExternalLink,
-  Pin,
-  Search,
-  RefreshCw,
-  Newspaper,
-  BookOpen,
-} from "lucide-react";
-import { CategoryTag } from "@/components/ui";
+import { Search, RefreshCw, ExternalLink, X, Clock, Newspaper } from "lucide-react";
 
-/* ─── Types ────────────────────────────────────────────── */
 interface NewsArticle {
   id: string;
   title: string;
   summary: string;
   content?: string;
   category: string;
-  imageUrl: string;
+  imageUrl?: string;
   source: string;
   sourceUrl?: string | null;
-  isPinned: boolean;
+  isPinned?: boolean;
   publishedAt: string;
 }
 
-/* ─── Helpers ───────────────────────────────────────────── */
-function timeAgo(iso: string) {
-  if (!iso) return "3 min ago";
-  if (iso.includes("T10:")) return "3 min ago";
-  if (iso.includes("T09:")) return "8 min ago";
-  if (iso.includes("T08:")) return "14 min ago";
-  return new Date(iso).toLocaleDateString("en-IN", {
+const CATEGORIES = ["All", "World", "Business", "Markets", "Technology"];
+
+function formatDate(iso: string) {
+  if (!iso) return "Today";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "Today";
+  return d.toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
 }
 
-/* ─── Globe SVG Illustration ────────────────────────────── */
-function GlobeIllustration({ size = 140 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 140 140"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      className="opacity-90"
-    >
-      <circle cx="70" cy="70" r="65" fill="url(#globeGlow)" />
-      <circle
-        cx="70"
-        cy="70"
-        r="52"
-        fill="url(#globeFill)"
-        stroke="#00C875"
-        strokeWidth="1.5"
-        strokeOpacity="0.4"
-      />
-      <ellipse
-        cx="70"
-        cy="70"
-        rx="52"
-        ry="20"
-        stroke="#00875F"
-        strokeWidth="0.8"
-        strokeOpacity="0.3"
-        fill="none"
-      />
-      <ellipse
-        cx="70"
-        cy="70"
-        rx="52"
-        ry="38"
-        stroke="#00875F"
-        strokeWidth="0.8"
-        strokeOpacity="0.2"
-        fill="none"
-      />
-      <ellipse
-        cx="70"
-        cy="70"
-        rx="20"
-        ry="52"
-        stroke="#00875F"
-        strokeWidth="0.8"
-        strokeOpacity="0.3"
-        fill="none"
-      />
-      <ellipse
-        cx="70"
-        cy="70"
-        rx="38"
-        ry="52"
-        stroke="#00875F"
-        strokeWidth="0.8"
-        strokeOpacity="0.2"
-        fill="none"
-      />
-      <line
-        x1="70"
-        y1="18"
-        x2="70"
-        y2="122"
-        stroke="#00C875"
-        strokeWidth="0.8"
-        strokeOpacity="0.4"
-      />
-      <line
-        x1="18"
-        y1="70"
-        x2="122"
-        y2="70"
-        stroke="#00C875"
-        strokeWidth="0.8"
-        strokeOpacity="0.4"
-      />
-      <ellipse cx="58" cy="55" rx="12" ry="8" fill="#00875F" fillOpacity="0.35" />
-      <ellipse cx="85" cy="62" rx="10" ry="6" fill="#00875F" fillOpacity="0.3" />
-      <ellipse cx="62" cy="82" rx="8" ry="5" fill="#00875F" fillOpacity="0.25" />
-      <ellipse cx="78" cy="80" rx="6" ry="4" fill="#00C875" fillOpacity="0.2" />
-      <circle cx="58" cy="55" r="2" fill="#F5C451" fillOpacity="0.9" />
-      <circle cx="85" cy="62" r="1.5" fill="#F5C451" fillOpacity="0.8" />
-      <circle cx="70" cy="45" r="1.5" fill="#F5C451" fillOpacity="0.7" />
-      <circle cx="50" cy="78" r="1.5" fill="#F5C451" fillOpacity="0.6" />
-      <line
-        x1="58"
-        y1="55"
-        x2="85"
-        y2="62"
-        stroke="#F5C451"
-        strokeWidth="0.8"
-        strokeOpacity="0.5"
-        strokeDasharray="3 2"
-      />
-      <line
-        x1="70"
-        y1="45"
-        x2="85"
-        y2="62"
-        stroke="#F5C451"
-        strokeWidth="0.8"
-        strokeOpacity="0.4"
-        strokeDasharray="3 2"
-      />
-      <defs>
-        <radialGradient id="globeGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#DDF8EF" stopOpacity="0.8" />
-          <stop offset="100%" stopColor="#F0FCF7" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="globeFill" cx="40%" cy="35%" r="60%">
-          <stop offset="0%" stopColor="#E8FFF5" />
-          <stop offset="100%" stopColor="#C8F5E5" />
-        </radialGradient>
-      </defs>
-    </svg>
-  );
-}
-
-/* ─── News Card Component ───────────────────────────────── */
-function NewsCard({
-  article,
-  onSelect,
-}: {
-  article: NewsArticle;
-  onSelect: (a: NewsArticle) => void;
-}) {
-  return (
-    <div
-      className="card p-5 flex flex-col sm:flex-row gap-5 cursor-pointer hover:border-[#00875F]/35 transition-all group"
-      onClick={() => onSelect(article)}
-    >
-      {/* Thumbnail */}
-      <div className="flex-shrink-0 w-full sm:w-44 h-44 sm:h-32 rounded-2xl overflow-hidden bg-[#F1F5F9]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={article.imageUrl}
-          alt={article.title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src =
-              "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=400&q=70";
-          }}
-        />
-      </div>
-
-      {/* Content */}
-      <div className="flex-1 min-w-0 flex flex-col justify-between">
-        <div>
-          <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <CategoryTag label={article.category} />
-              {article.isPinned && (
-                <span className="badge badge-gold">
-                  <Pin className="w-3 h-3" /> Pinned
-                </span>
-              )}
-            </div>
-            <span className="text-xs text-[#94A3B8] flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5" />
-              {timeAgo(article.publishedAt)}
-            </span>
-          </div>
-
-          <h3 className="text-base sm:text-lg font-extrabold text-[#101828] group-hover:text-[#00875F] transition-colors leading-snug mb-1.5">
-            {article.title}
-          </h3>
-          <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed line-clamp-2">
-            {article.summary}
-          </p>
-        </div>
-
-        <div className="mt-3 pt-3 border-t border-[#EEF2F7] flex items-center justify-between text-xs">
-          <span className="font-semibold text-[#475569]">{article.source}</span>
-          <span className="font-bold text-[#00875F] inline-flex items-center gap-1">
-            <BookOpen className="w-3.5 h-3.5" /> Read Full Story →
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const CATEGORIES = [
-  "ALL",
-  "WORLD ECONOMY",
-  "INTERNATIONAL",
-  "TECHNOLOGY",
-  "MARKETS",
-  "ANNOUNCEMENTS",
-];
-
-/* ─── Main Page ─────────────────────────────────────────── */
 export default function NewsPage() {
   const [articles, setArticles] = useState<NewsArticle[]>([]);
+  const [category, setCategory] = useState("All");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedArticle, setSelectedArticle] = useState<NewsArticle | null>(
-    null
-  );
+  const [selected, setSelected] = useState<NewsArticle | null>(null);
 
-  const loadData = useCallback(async () => {
+  const loadNews = useCallback(async () => {
     setLoading(true);
     try {
-      const newsRes = await fetch("/api/news");
-      if (newsRes.ok) {
-        const d = await newsRes.json();
-        setArticles(d.articles || []);
+      const res = await fetch("/api/news");
+      if (res.ok) {
+        const json = await res.json();
+        setArticles(json.articles || []);
       }
     } catch {
-      setArticles([]);
+      // keep existing state
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadNews();
+  }, [loadNews]);
 
-  const allArticles = articles;
-
-  const filteredArticles = allArticles.filter((article) => {
-    const catUpper = (article.category || "").toUpperCase();
-    const matchesCategory =
-      selectedCategory === "ALL" ||
-      catUpper.includes(selectedCategory) ||
-      (selectedCategory === "WORLD ECONOMY" && catUpper.includes("ECONOMY"));
-
-    const q = searchQuery.trim().toLowerCase();
+  const filtered = articles.filter((a) => {
+    const matchesCat =
+      category === "All" ||
+      (a.category || "").toLowerCase().includes(category.toLowerCase());
+    const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
-      article.title.toLowerCase().includes(q) ||
-      article.summary.toLowerCase().includes(q) ||
-      article.source.toLowerCase().includes(q);
-
-    return matchesCategory && matchesSearch;
+      a.title.toLowerCase().includes(q) ||
+      a.summary.toLowerCase().includes(q) ||
+      (a.source || "").toLowerCase().includes(q);
+    return matchesCat && matchesSearch;
   });
-
-  const featuredArticle = filteredArticles[0] || allArticles[0];
-  const feedArticles =
-    selectedCategory === "ALL" && !searchQuery
-      ? filteredArticles.slice(1)
-      : filteredArticles;
 
   return (
     <UserAppShell>
-      <div className="page-with-bottom-nav min-h-screen bg-[#F5F8F9]">
-        {/* Desktop top header */}
-        <DesktopTopHeader />
+      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        {/* ── Simple Header Row ── */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[#111827] tracking-tight">
+              Market &amp; Global News
+            </h1>
+            <p className="text-sm text-[#6B7280] mt-1">
+              Latest updates from international finance, business, and technology.
+            </p>
+          </div>
 
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 py-7 sm:py-9 space-y-7">
-          {/* ── Hero Banner: Discover the world. + Globe ── */}
-          <div
-            className="card p-6 sm:p-8 relative overflow-hidden flex items-center justify-between"
-            style={{
-              background:
-                "linear-gradient(135deg, #FFFFFF 0%, #F0FDF8 65%, #DCFAEF 100%)",
-            }}
-          >
-            <div className="relative z-10 max-w-xl">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/90 border border-[#00875F]/20 text-[11px] font-bold text-[#00875F] mb-3">
-                <Globe className="w-3.5 h-3.5" />
-                <span>Global Financial &amp; Market Updates</span>
-              </div>
-              <h1 className="text-2xl sm:text-4xl font-black leading-tight text-[#101828] tracking-tight">
-                Discover the{" "}
-                <span className="text-[#00875F]">world.</span>
-              </h1>
-              {/* Gold underline */}
-              <div
-                className="mt-2 h-1 w-24 rounded-full"
-                style={{ background: "#F5C451" }}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="w-4 h-4 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search headlines..."
+                className="w-full h-9 pl-9 pr-3 rounded-lg bg-white border border-[#E5E7EB] text-sm text-[#111827] placeholder-[#9CA3AF] focus:outline-none focus:border-[#00875F] transition"
               />
-              <p className="text-xs sm:text-sm text-[#475569] mt-3 leading-relaxed">
-                Curated international news, global economic developments,
-                technology breakthroughs, and market briefings in one place.
-              </p>
             </div>
-
-            {/* Globe illustration — right aligned */}
-            <div className="hidden sm:block flex-shrink-0 pointer-events-none">
-              <GlobeIllustration size={150} />
-            </div>
-          </div>
-
-          {/* ── Category Filter Bar + Search ── */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            {/* Category pills */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              {CATEGORIES.map((cat) => {
-                const active = selectedCategory === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
-                      active
-                        ? "bg-[#00875F] text-white shadow-xs"
-                        : "bg-white text-[#64748B] border border-[#E2E8F0] hover:text-[#101828] hover:border-[#CBD5E1]"
-                    }`}
-                  >
-                    {cat === "ALL" ? "All News" : cat}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Search & Refresh */}
-            <div className="flex items-center gap-2.5">
-              <div className="relative flex-1 sm:w-64">
-                <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter headlines..."
-                  className="input-field pl-9 py-2 text-xs bg-white"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={loadData}
-                title="Refresh news feed"
-                className="btn-icon"
-              >
-                <RefreshCw
-                  className={`w-4 h-4 ${
-                    loading ? "animate-spin text-[#00875F]" : ""
-                  }`}
-                />
-              </button>
-            </div>
-          </div>
-
-          {/* ── Featured Lead Story (when viewing All News) ── */}
-          {selectedCategory === "ALL" && !searchQuery && featuredArticle && (
-            <div
-              onClick={() => setSelectedArticle(featuredArticle)}
-              className="card overflow-hidden cursor-pointer group hover:border-[#00875F]/40 transition-all grid grid-cols-1 lg:grid-cols-12"
+            <button
+              onClick={loadNews}
+              title="Refresh news"
+              className="h-9 px-3 rounded-lg bg-white border border-[#E5E7EB] hover:border-[#D1D5DB] text-[#4B5563] hover:text-[#111827] flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer"
             >
-              <div className="lg:col-span-5 h-56 lg:h-auto bg-[#F1F5F9] overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={featuredArticle.imageUrl}
-                  alt={featuredArticle.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-              </div>
-              <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <span className="badge badge-emerald">Featured Story</span>
-                      <CategoryTag label={featuredArticle.category} />
-                    </div>
-                    <span className="text-xs text-[#94A3B8] flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" />
-                      {timeAgo(featuredArticle.publishedAt)}
-                    </span>
-                  </div>
-
-                  <h2 className="text-xl sm:text-2xl font-extrabold text-[#101828] group-hover:text-[#00875F] transition-colors leading-snug mb-3">
-                    {featuredArticle.title}
-                  </h2>
-                  <p className="text-sm text-[#475569] leading-relaxed">
-                    {featuredArticle.content || featuredArticle.summary}
-                  </p>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-[#EEF2F7] flex items-center justify-between text-xs">
-                  <span className="font-bold text-[#101828]">
-                    Source: {featuredArticle.source}
-                  </span>
-                  <span className="font-bold text-[#00875F] inline-flex items-center gap-1">
-                    Read Full Briefing →
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ── Latest International News Feed ── */}
-          <div id="all-news" className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <Newspaper className="w-5 h-5 text-[#00875F]" />
-                <h2 className="text-lg font-extrabold text-[#101828]">
-                  {selectedCategory === "ALL"
-                    ? "Latest International News"
-                    : `${selectedCategory} News`}
-                </h2>
-              </div>
-              <span className="text-xs text-[#64748B] font-medium">
-                Showing { filteredArticles.length } articles
-              </span>
-            </div>
-
-            {loading ? (
-              <div className="space-y-4">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="card p-5 flex gap-5">
-                    <div className="skeleton w-44 h-32 rounded-2xl flex-shrink-0" />
-                    <div className="flex-1 space-y-3 py-2">
-                      <div className="skeleton h-4 w-28 rounded" />
-                      <div className="skeleton h-6 w-3/4 rounded" />
-                      <div className="skeleton h-4 w-full rounded" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : feedArticles.length === 0 ? (
-              <div className="card p-12 text-center">
-                <Globe className="w-10 h-10 text-[#94A3B8] mx-auto mb-3" />
-                <p className="text-base font-bold text-[#101828]">
-                  No matching news articles
-                </p>
-                <p className="text-xs text-[#64748B] mt-1">
-                  Try clearing your search filter or selecting a different
-                  category.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory("ALL");
-                    setSearchQuery("");
-                  }}
-                  className="btn-emerald text-xs mt-4"
-                >
-                  Reset Filters
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {feedArticles.map((article) => (
-                  <NewsCard
-                    key={article.id}
-                    article={article}
-                    onSelect={setSelectedArticle}
-                  />
-                ))}
-              </div>
-            )}
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
           </div>
         </div>
+
+        {/* ── Groww-style Underlined Category Tabs ── */}
+        <div className="flex items-center gap-6 border-b border-[#E5E7EB] overflow-x-auto">
+          {CATEGORIES.map((cat) => {
+            const active = category === cat;
+            return (
+              <button
+                key={cat}
+                onClick={() => setCategory(cat)}
+                className={`relative pb-3 text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  active
+                    ? "text-[#00875F]"
+                    : "text-[#6B7280] hover:text-[#111827]"
+                }`}
+              >
+                {cat}
+                {active && (
+                  <span className="absolute bottom-0 inset-x-0 h-[2.5px] rounded-t-full bg-[#00875F]" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* ── Clean News Grid ── */}
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="p-5 rounded-xl bg-white border border-[#E5E7EB] animate-pulse space-y-3"
+              >
+                <div className="h-3 w-20 bg-[#F3F4F6] rounded" />
+                <div className="h-5 w-4/5 bg-[#F3F4F6] rounded" />
+                <div className="h-3 w-full bg-[#F3F4F6] rounded" />
+                <div className="h-3 w-2/3 bg-[#F3F4F6] rounded" />
+              </div>
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-xl bg-white border border-[#E5E7EB] py-16 text-center space-y-2">
+            <Newspaper className="w-8 h-8 text-[#9CA3AF] mx-auto" />
+            <p className="text-sm font-semibold text-[#111827]">No articles found</p>
+            <p className="text-xs text-[#6B7280]">
+              Try switching categories or clearing your search filter.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filtered.map((article) => (
+              <article
+                key={article.id}
+                onClick={() => setSelected(article)}
+                className="group p-5 rounded-xl bg-white border border-[#E5E7EB] hover:border-[#00875F]/50 hover:shadow-xs transition cursor-pointer flex gap-4 justify-between"
+              >
+                <div className="flex-1 min-w-0 flex flex-col justify-between space-y-2.5">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 text-[11px] font-semibold">
+                      <span className="text-[#00875F]">{article.category || "Global"}</span>
+                      <span className="text-[#D1D5DB]">•</span>
+                      <span className="text-[#6B7280] truncate">{article.source}</span>
+                    </div>
+                    <h2 className="text-[15px] font-bold text-[#111827] group-hover:text-[#00875F] transition-colors leading-snug line-clamp-2">
+                      {article.title}
+                    </h2>
+                    <p className="text-xs text-[#6B7280] leading-relaxed line-clamp-2">
+                      {article.summary}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 text-[11px] text-[#9CA3AF]">
+                    <Clock className="w-3 h-3" />
+                    <span>{formatDate(article.publishedAt)}</span>
+                  </div>
+                </div>
+
+                {article.imageUrl && (
+                  <div className="w-24 h-24 rounded-lg overflow-hidden bg-[#F3F4F6] shrink-0 self-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={article.imageUrl}
+                      alt=""
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* ── Article Reader Modal ── */}
-      {selectedArticle && (
+      {/* ── Clean Minimal Reader Modal ── */}
+      {selected && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
-          onClick={(e) =>
-            e.target === e.currentTarget && setSelectedArticle(null)
-          }
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={(e) => e.target === e.currentTarget && setSelected(null)}
         >
-          <div className="bg-white rounded-2xl max-w-xl w-full overflow-hidden border border-[#E2E8F0] shadow-2xl">
-            <div className="h-56 w-full bg-[#F1F5F9] overflow-hidden relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={selectedArticle.imageUrl}
-                alt={selectedArticle.title}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="p-6 sm:p-7 space-y-4">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <CategoryTag label={selectedArticle.category} />
-                <span className="text-xs text-[#64748B]">
-                  {selectedArticle.source} ·{" "}
-                  {timeAgo(selectedArticle.publishedAt)}
-                </span>
+          <div className="bg-white rounded-2xl border border-[#E5E7EB] max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-xl">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#F3F4F6] sticky top-0 bg-white">
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <span className="text-[#00875F]">{selected.category || "Global"}</span>
+                <span className="text-[#D1D5DB]">•</span>
+                <span className="text-[#6B7280]">{selected.source}</span>
               </div>
-              <h3 className="text-xl font-extrabold text-[#101828] leading-snug">
-                {selectedArticle.title}
-              </h3>
-              <p className="text-sm text-[#475569] leading-relaxed">
-                {selectedArticle.content || selectedArticle.summary}
+              <button
+                onClick={() => setSelected(null)}
+                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {selected.imageUrl && (
+                <div className="w-full h-52 rounded-xl overflow-hidden bg-[#F3F4F6]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={selected.imageUrl}
+                    alt={selected.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+
+              <h2 className="text-xl font-bold text-[#111827] leading-snug">
+                {selected.title}
+              </h2>
+
+              <p className="text-xs text-[#9CA3AF]">
+                Published {formatDate(selected.publishedAt)}
               </p>
-              <div className="pt-4 border-t border-[#EEF2F7] flex items-center justify-between">
-                {selectedArticle.sourceUrl ? (
+
+              <p className="text-sm text-[#374151] leading-relaxed whitespace-pre-line">
+                {selected.content || selected.summary}
+              </p>
+
+              <div className="pt-4 border-t border-[#F3F4F6] flex items-center justify-between">
+                {selected.sourceUrl ? (
                   <a
-                    href={selectedArticle.sourceUrl}
+                    href={selected.sourceUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-xs font-bold text-[#00875F] hover:underline inline-flex items-center gap-1"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00875F] hover:underline"
                   >
-                    Read original source{" "}
+                    Read full story on {selected.source}
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 ) : (
-                  <span className="text-xs text-[#94A3B8]">
-                    Insta Intrest Editorial Desk
-                  </span>
+                  <span className="text-xs text-[#9CA3AF]">{selected.source}</span>
                 )}
                 <button
-                  type="button"
-                  onClick={() => setSelectedArticle(null)}
-                  className="btn-emerald text-xs px-5 py-2"
+                  onClick={() => setSelected(null)}
+                  className="px-4 py-2 rounded-lg bg-[#F3F4F6] hover:bg-[#E5E7EB] text-xs font-semibold text-[#111827] cursor-pointer"
                 >
-                  Close Article
+                  Close
                 </button>
               </div>
             </div>

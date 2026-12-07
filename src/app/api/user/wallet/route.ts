@@ -40,7 +40,7 @@ export async function GET() {
       totalCredited: Number(wallet.totalCredited),
       totalEarnings: Number(wallet.totalEarnings),
       totalWithdrawn: Number(wallet.totalWithdrawn),
-      todayEarnings: todayEarningsLog ? Number(todayEarningsLog.amountCredited) : 15.0,
+      todayEarnings: todayEarningsLog ? Number(todayEarningsLog.amountCredited) : 0,
       pendingWithdrawalTotal: Number(pendingWithdrawals._sum.amount || 0),
     },
   });

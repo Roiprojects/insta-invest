@@ -1,59 +1,243 @@
-import React from "react";
-import UserNavHeader from "./UserNavHeader";
+"use client";
+
+import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import Logo from "@/components/brand/Logo";
 import UserBottomNav from "./UserBottomNav";
-import DesktopSidebar from "./DesktopSidebar";
+import {
+  Bell,
+  Wallet,
+  ChevronDown,
+  User,
+  LogOut,
+  Shield,
+  Settings,
+  LogIn,
+} from "lucide-react";
 
-// ─── Component ───────────────────────────────────────────────────────────────
+interface SessionUser {
+  fullName: string;
+  email: string;
+  uniqueId?: string;
+  role?: string;
+}
 
-/**
- * UserAppShell
- * Responsive shell for authenticated user pages.
- *
- * Mobile  (< lg):
- *   • Fixed top header  — 60px
- *   • Scrollable main   — full height, padded top (60px) + bottom (68px)
- *   • Fixed bottom nav  — 68px + safe-area inset
- *
- * Desktop (≥ lg):
- *   • Fixed left sidebar — 240px wide
- *   • Scrollable main    — flex-1, padded left (240px), no bottom nav
- */
+const TOP_TABS = [
+  { label: "News", href: "/news" },
+  { label: "Invest & Earn", href: "/invest" },
+  { label: "Account", href: "/profile" },
+];
+
 export default function UserAppShell({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [balance, setBalance] = useState<number | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.user) setUser(d.user);
+        if (typeof d?.unreadNotifications === "number") {
+          setUnreadCount(d.unreadNotifications);
+        }
+      })
+      .catch(() => {});
+
+    fetch("/api/user/wallet")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.wallet && typeof d.wallet.balance === "number") {
+          setBalance(d.wallet.balance);
+        }
+      })
+      .catch(() => {});
+  }, [pathname]);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    setUser(null);
+    setMenuOpen(false);
+    router.push("/login");
+    router.refresh();
+  };
+
+  const initial = (user?.fullName?.[0] || "I").toUpperCase();
+
   return (
-    <div className="min-h-screen bg-[#F5F8F9] text-[#101828]">
-      {/* ── Mobile header (hidden lg+) ─────────────────────────────── */}
-      <UserNavHeader />
+    <div className="min-h-screen bg-[#FAFAFA] text-[#111827] flex flex-col">
+      {/* ── Single Clean Groww / Upstox Top Navbar ── */}
+      <header className="sticky top-0 z-40 bg-white border-b border-[#E5E7EB]">
+        <div className="max-w-[1140px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          {/* Left: Brand + 3 Simple Tabs */}
+          <div className="flex items-center gap-8 h-full">
+            <Logo href="/news" size="md" variant="default" />
 
-      {/* ── Desktop sidebar (hidden below lg) ─────────────────────── */}
-      <DesktopSidebar />
+            <nav
+              className="hidden md:flex items-center gap-1 h-full"
+              aria-label="Primary navigation"
+            >
+              {TOP_TABS.map((tab) => {
+                const active =
+                  pathname === tab.href ||
+                  pathname.startsWith(tab.href + "/");
+                return (
+                  <Link
+                    key={tab.href}
+                    href={tab.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`relative h-full px-4 flex items-center text-sm font-semibold transition-colors ${
+                      active
+                        ? "text-[#00875F]"
+                        : "text-[#6B7280] hover:text-[#111827]"
+                    }`}
+                  >
+                    {tab.label}
+                    {active && (
+                      <span className="absolute bottom-0 left-3 right-3 h-[2.5px] rounded-t-full bg-[#00875F]" />
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
 
-      {/* ── Main content ──────────────────────────────────────────── */}
-      <main
-        className={[
-          /*
-           * Mobile:
-           *   pt-[60px]  — clear the fixed top header
-           *   pb-[68px]  — clear the fixed bottom nav
-           *
-           * Desktop (lg+):
-           *   pt-0       — no top header
-           *   pb-0       — no bottom nav
-           *   pl-[240px] — offset by sidebar width
-           */
-          "min-h-screen",
-          "pt-[60px] lg:pt-0",
-          "pb-[68px] lg:pb-0",
-          "lg:pl-[240px]",
-        ].join(" ")}
-      >
-        {children}
-      </main>
+          {/* Right: Wallet Pill + Bell + User Menu */}
+          <div className="flex items-center gap-2.5">
+            {balance !== null && (
+              <Link
+                href="/invest?action=add"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F3F4F6] hover:bg-[#ECFDF5] text-[#111827] hover:text-[#00875F] text-xs font-semibold transition tabular-nums"
+                title="Wallet Balance"
+              >
+                <Wallet className="w-3.5 h-3.5 text-[#00875F]" />
+                <span>₹{balance.toLocaleString("en-IN")}</span>
+              </Link>
+            )}
 
-      {/* ── Mobile bottom nav (hidden lg+) ────────────────────────── */}
+            <Link
+              href="/profile?tab=settings"
+              className="relative p-2 rounded-full text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] transition"
+              aria-label="Notifications"
+            >
+              <Bell className="w-[18px] h-[18px]" strokeWidth={1.8} />
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#00875F]" />
+              )}
+            </Link>
+
+            {user ? (
+              <div ref={menuRef} className="relative">
+                <button
+                  onClick={() => setMenuOpen((o) => !o)}
+                  className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-[#E5E7EB] hover:border-[#D1D5DB] bg-white transition cursor-pointer"
+                  aria-expanded={menuOpen}
+                >
+                  <span className="w-7 h-7 rounded-full bg-[#00875F] text-white text-xs font-bold flex items-center justify-center">
+                    {initial}
+                  </span>
+                  <span className="hidden sm:inline text-xs font-semibold text-[#111827] max-w-[110px] truncate">
+                    {user.fullName}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-[#6B7280] transition-transform ${
+                      menuOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {menuOpen && (
+                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl border border-[#E5E7EB] shadow-lg py-1.5 z-50">
+                    <div className="px-4 py-3 border-b border-[#F3F4F6]">
+                      <p className="text-xs font-bold text-[#111827] truncate">
+                        {user.fullName}
+                      </p>
+                      <p className="text-[11px] text-[#6B7280] truncate mt-0.5">
+                        {user.email}
+                      </p>
+                    </div>
+
+                    <div className="py-1">
+                      <Link
+                        href="/profile"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                      >
+                        <User className="w-3.5 h-3.5 text-[#6B7280]" />
+                        Account &amp; KYC
+                      </Link>
+                      {(user.role === "ADMIN" || user.role === "SUPER_ADMIN") && (
+                        <>
+                          <Link
+                            href="/admin"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                          >
+                            <Settings className="w-3.5 h-3.5 text-[#6B7280]" />
+                            Admin Panel
+                          </Link>
+                          {user.role === "SUPER_ADMIN" && (
+                            <Link
+                              href="/super-admin"
+                              onClick={() => setMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                            >
+                              <Shield className="w-3.5 h-3.5 text-[#6B7280]" />
+                              Super Admin
+                            </Link>
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    <div className="border-t border-[#F3F4F6] pt-1">
+                      <button
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        Sign Out
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00875F] hover:bg-[#006E4E] text-white text-xs font-semibold transition"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                Login
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* ── Main Content ── */}
+      <main className="flex-1 pb-20 md:pb-12">{children}</main>
+
+      {/* ── Mobile Bottom Nav (3 clean tabs) ── */}
       <UserBottomNav />
     </div>
   );
