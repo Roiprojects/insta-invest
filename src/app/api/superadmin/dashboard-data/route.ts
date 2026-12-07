@@ -118,14 +118,24 @@ export async function GET() {
           createdAt: u.createdAt,
         };
       }),
-      deposits: deposits.map((d: any) => ({
-        ...d,
-        amount: Number(d.amount),
-      })),
-      withdrawals: withdrawals.map((w: any) => ({
-        ...w,
-        amount: Number(w.amount),
-      })),
+      deposits: deposits.map((d: any) => {
+        const u = users.find((x: any) => x.id === d.userId);
+        return {
+          ...d,
+          userFullName: d.userFullName || u?.fullName || "Investor",
+          userEmail: d.userEmail || u?.email || "",
+          amount: Number(d.amount),
+        };
+      }),
+      withdrawals: withdrawals.map((w: any) => {
+        const u = users.find((x: any) => x.id === w.userId);
+        return {
+          ...w,
+          userFullName: w.userFullName || u?.fullName || "Investor",
+          userEmail: w.userEmail || u?.email || "",
+          amount: Number(w.amount),
+        };
+      }),
       investments: investments.map((i: any) => ({
         ...i,
         principalAmount: Number(i.principalAmount),

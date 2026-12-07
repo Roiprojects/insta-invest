@@ -432,17 +432,20 @@ export default function SuperAdminWorkspace() {
   const sampleAuditTrail = data?.auditLogs?.slice(0, 5) || [];
 
   return (
-    <div className="min-h-screen flex bg-[#F5F8F9]">
+    <div className="min-h-screen flex bg-[#F7F8FA]">
       {/* ===================================================================== */}
-      {/* SIDEBAR — dark forest green #004D38                                   */}
+      {/* SIDEBAR — Upstox Deep Royal Purple                                    */}
       {/* ===================================================================== */}
       <aside
-        className="fixed inset-y-0 left-0 z-30 flex flex-col"
-        style={{ width: 240, background: "#004D38" }}
+        className="fixed inset-y-0 left-0 z-30 flex flex-col border-r border-white/10"
+        style={{ width: 240, background: "linear-gradient(180deg, #2D114D 0%, #3F1969 100%)" }}
       >
         {/* Logo */}
         <div className="px-5 py-5 border-b border-white/10">
           <Logo variant="light" href="/super-admin" />
+          <p className="text-[10px] uppercase tracking-widest text-[#C4B5FD] font-bold mt-2">
+            Super Admin
+          </p>
         </div>
 
         {/* Nav items */}
@@ -454,26 +457,26 @@ export default function SuperAdminWorkspace() {
               <button
                 key={mod.id}
                 onClick={() => { setActiveTab(mod.id); setActionSuccess(""); }}
-                className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition text-left"
+                className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition text-left cursor-pointer"
                 style={
                   active
-                    ? { background: "#00875F", color: "#ffffff", fontWeight: 700 }
-                    : { color: "rgba(255,255,255,0.72)" }
+                    ? { background: "#5A298A", color: "#ffffff", fontWeight: 700, border: "1px solid rgba(255,255,255,0.15)" }
+                    : { color: "rgba(255,255,255,0.75)" }
                 }
                 onMouseEnter={(e) => { if (!active) (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.08)"; }}
                 onMouseLeave={(e) => { if (!active) (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
               >
                 <span className="flex items-center gap-2.5">
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className="w-4 h-4 shrink-0" style={{ color: active ? "#00E09E" : "#C4B5FD" }} />
                   <span className="truncate">{mod.label}</span>
                 </span>
                 {mod.id === "recharges" && metrics.pendingRechargesCount > 0 && (
-                  <span className="text-[10px] font-bold px-1.5 rounded-full" style={{ background: "#F5C451", color: "#004D38" }}>
+                  <span className="text-[10px] font-bold px-1.5 rounded-full bg-[#00E09E] text-[#111827]">
                     {metrics.pendingRechargesCount}
                   </span>
                 )}
                 {mod.id === "withdrawals" && metrics.pendingWithdrawalsCount > 0 && (
-                  <span className="text-[10px] font-bold px-1.5 rounded-full" style={{ background: "#F5C451", color: "#004D38" }}>
+                  <span className="text-[10px] font-bold px-1.5 rounded-full bg-[#FDE68A] text-[#111827]">
                     {metrics.pendingWithdrawalsCount}
                   </span>
                 )}
