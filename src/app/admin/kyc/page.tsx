@@ -61,6 +61,15 @@ export default function AdminKycPage() {
 
   useEffect(() => {
     loadData();
+    const onFocus = () => loadData();
+    window.addEventListener("focus", onFocus);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") loadData();
+    }, 20000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      clearInterval(timer);
+    };
   }, []);
 
   const pendingUsers = users.filter((u) => u.kycStatus !== "APPROVED");

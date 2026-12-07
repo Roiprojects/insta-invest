@@ -9,7 +9,7 @@ export async function GET() {
   }
 
   try {
-    const { user, wallet } = ensureSessionUser(session);
+    const { user, wallet } = await ensureSessionUser(session);
 
     const [kycDocs, bankAccounts, investments, deposits, withdrawals, ledger, notifications, tickets] =
       await Promise.all([
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    ensureSessionUser(session);
+    await ensureSessionUser(session);
     const body = await request.json();
     const { action, ...payload } = body;
 

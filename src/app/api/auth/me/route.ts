@@ -12,7 +12,7 @@ export async function GET() {
       );
     }
 
-    const { user, wallet } = ensureSessionUser(session);
+    const { user, wallet } = await ensureSessionUser(session);
 
     // Fetch user's pending deposits, withdrawals, active investments, and notifications
     const [deposits, withdrawals, investments, notifications] = await Promise.all([

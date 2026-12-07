@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, ensureSessionUser } from "@/lib/db";
 
 export async function GET() {
   const session = await getSession();
@@ -28,6 +28,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    await ensureSessionUser(session);
     const { amount, payoutMethod, payoutDetails } = await request.json();
 
     const numAmount = Number(amount);

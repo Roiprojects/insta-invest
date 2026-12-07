@@ -8,7 +8,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { user, wallet } = ensureSessionUser(session);
+  const { user, wallet } = await ensureSessionUser(session);
 
   const todayEarningsLog = await db.dailyEarningsLog.findFirst({
     where: {

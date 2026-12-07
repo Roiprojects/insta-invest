@@ -91,6 +91,10 @@ function InvestContent() {
   const [loggedIn, setLoggedIn] = useState(true);
   const [balance, setBalance] = useState(0);
   const [dailyRate, setDailyRate] = useState(0.15);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [upiId, setUpiId] = useState("instaintrest@okhdfcbank");
+  const [upiAccountName, setUpiAccountName] = useState("Insta Interest");
+  const [upiQrUrl, setUpiQrUrl] = useState("");
   const [investments, setInvestments] = useState<InvestmentItem[]>([]);
   const [deposits, setDeposits] = useState<any[]>([]);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
@@ -118,10 +122,20 @@ function InvestContent() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [hubRes, invRes] = await Promise.all([
+      const [cfgRes, hubRes, invRes] = await Promise.all([
+        fetch("/api/platform-config", { cache: "no-store" }),
         fetch("/api/user/profile-hub", { cache: "no-store" }),
         fetch("/api/user/invest", { cache: "no-store" }),
       ]);
+
+      if (cfgRes.ok) {
+        const cfg = await cfgRes.json();
+        if (typeof cfg.dailyRate === "number") setDailyRate(cfg.dailyRate);
+        setMaintenanceMode(Boolean(cfg.maintenanceMode));
+        if (cfg.paymentMethod?.upiId) setUpiId(cfg.paymentMethod.upiId);
+        if (cfg.paymentMethod?.accountName) setUpiAccountName(cfg.paymentMethod.accountName);
+        if (cfg.paymentMethod?.qrCodeUrl) setUpiQrUrl(cfg.paymentMethod.qrCodeUrl);
+      }
 
       if (hubRes.status === 401) {
         setLoggedIn(false);
@@ -157,6 +171,9 @@ function InvestContent() {
 
   useEffect(() => {
     loadData();
+    const onFocus = () => loadData();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, [loadData]);
 
   useEffect(() => {
@@ -397,7 +414,11 @@ function InvestContent() {
     })),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  const upiId = "instaintrest@okhdfcbank";
+  const resolvedQrUrl =
+    upiQrUrl ||
+    `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
+      `upi://pay?pa=${upiId}&pn=${upiAccountName}`
+    )}`;
 
   return (
     <UserAppShell>
@@ -420,6 +441,16 @@ function InvestContent() {
             Refresh
           </button>
         </div>
+
+        {/* Maintenance Mode Banner (synced from Super Admin) */}
+        {maintenanceMode && (
+          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>
+              Platform maintenance mode is currently active. New deposits, investments, and withdrawals are temporarily paused.
+            </span>
+          </div>
+        )}
 
         {/* ── Upstox 2-Column Split ── */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -956,7 +987,7 @@ function InvestContent() {
                       <div className="flex items-center justify-between gap-2">
                         <div>
                           <p className="text-[11px] font-semibold text-[#5A298A]">
-                            Pay via Official UPI ID
+                            Pay via Official UPI ID ({upiAccountName})
                           </p>
                           <p className="text-xs font-bold font-mono text-[#111827] mt-0.5">
                             {upiId}
@@ -990,7 +1021,7 @@ function InvestContent() {
                         <div className="pt-2 flex justify-center">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=upi://pay?pa=${upiId}&pn=InstaInterest`}
+                            src={resolvedQrUrl}
                             alt="UPI QR"
                             className="w-36 h-36 rounded-lg border border-[#E5E7EB] bg-white p-1"
                           />

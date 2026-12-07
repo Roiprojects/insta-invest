@@ -153,7 +153,7 @@ export async function GET() {
       kycDocuments,
       auditLogs,
       paymentMethod: paymentMethods[0] || null,
-    });
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (err: unknown) {
     console.error("Super Admin dashboard data error:", err);
     return NextResponse.json({ error: "Failed to fetch dashboard data" }, { status: 500 });
@@ -211,10 +211,22 @@ export async function POST(request: Request) {
       if (cleanName.length < 3) {
         return NextResponse.json({ error: "Account holder name must be at least 3 characters." }, { status: 400 });
       }
+      const resolvedQr =
+        qrCodeUrl ||
+        `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(
+          `upi://pay?pa=${cleanUpi}&pn=${cleanName}`
+        )}`;
       const methods = await db.paymentMethod.findMany();
       if (methods.length > 0) {
         await db.paymentMethod.update({
-          data: { upiId: cleanUpi, accountName: cleanName, qrCodeUrl, instructions },
+          data: {
+            upiId: cleanUpi,
+            accountName: cleanName,
+            beneficiaryName: cleanName,
+            qrCodeUrl: resolvedQr,
+            qrImageUrl: resolvedQr,
+            instructions,
+          },
         });
       } else {
         await db.paymentMethod.create({
@@ -223,7 +235,9 @@ export async function POST(request: Request) {
             type: "UPI",
             upiId: cleanUpi,
             accountName: cleanName,
-            qrCodeUrl,
+            beneficiaryName: cleanName,
+            qrCodeUrl: resolvedQr,
+            qrImageUrl: resolvedQr,
             instructions,
           },
         });

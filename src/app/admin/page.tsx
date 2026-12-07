@@ -52,6 +52,15 @@ export default function AdminWorkspacePage() {
 
   useEffect(() => {
     loadAdminData();
+    const onFocus = () => loadAdminData();
+    window.addEventListener("focus", onFocus);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") loadAdminData();
+    }, 20000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      clearInterval(timer);
+    };
   }, [loadAdminData]);
 
   const deposits = data?.deposits || [];

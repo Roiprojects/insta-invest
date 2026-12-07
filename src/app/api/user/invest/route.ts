@@ -9,7 +9,7 @@ export async function GET() {
   }
 
   try {
-    ensureSessionUser(session);
+    await ensureSessionUser(session);
     const investments = await db.investment.findMany({
       where: { userId: session.userId },
     });
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { wallet } = ensureSessionUser(session);
+    const { wallet } = await ensureSessionUser(session);
     const { amount } = await request.json();
     const numAmount = Number(amount);
 

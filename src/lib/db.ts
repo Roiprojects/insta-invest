@@ -2,6 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import bcrypt from "bcryptjs";
+import { put, list } from "@vercel/blob";
 import { prisma } from "./prisma";
 import { LedgerType, RequestStatus, Role } from "@prisma/client";
 
@@ -9,6 +10,11 @@ const DATA_DIR = process.env.VERCEL
   ? path.join(os.tmpdir(), "instaintrest-data")
   : path.join(process.cwd(), ".data");
 const DB_FILE = path.join(DATA_DIR, "db.json");
+const BLOB_KEY = "instaintrest/db.json";
+
+let blobUrlCache: string | null = null;
+let lastCloudFetchAt = 0;
+let inflightLoad: Promise<MockDB> | null = null;
 
 export interface MockDB {
   users: any[];
@@ -163,6 +169,46 @@ function getInitialData(): MockDB {
   };
 }
 
+function normalizeDB(parsed: MockDB): MockDB {
+  if (!parsed.users) parsed.users = [];
+  if (!parsed.emailOtps) parsed.emailOtps = [];
+  if (!parsed.wallets) parsed.wallets = [];
+  if (!parsed.investments) parsed.investments = [];
+  if (!parsed.investmentAccruals) parsed.investmentAccruals = [];
+  if (!parsed.interestRates) parsed.interestRates = [];
+  if (!parsed.ledgerEntries) parsed.ledgerEntries = [];
+  if (!parsed.depositRequests) parsed.depositRequests = [];
+  if (!parsed.withdrawalRequests) parsed.withdrawalRequests = [];
+  if (!parsed.bankAccounts) parsed.bankAccounts = [];
+  if (!parsed.kycDocuments) parsed.kycDocuments = [];
+  if (!parsed.newsArticles) parsed.newsArticles = [];
+  if (!parsed.supportTickets) parsed.supportTickets = [];
+  if (!parsed.notifications) parsed.notifications = [];
+  if (!parsed.paymentMethods) parsed.paymentMethods = [];
+  if (!parsed.dailyEarningsLogs) parsed.dailyEarningsLogs = [];
+  if (!parsed.systemSettings) parsed.systemSettings = [];
+  if (!parsed.auditLogs) parsed.auditLogs = [];
+  if (!parsed.reconciliationExceptions) parsed.reconciliationExceptions = [];
+
+  const initial = getInitialData();
+  for (const initUser of initial.users) {
+    const existingById = parsed.users.find((u) => u.id === initUser.id);
+    const existingByEmail = parsed.users.find(
+      (u) => u.email?.toLowerCase() === initUser.email.toLowerCase()
+    );
+    if (!existingById && !existingByEmail) {
+      parsed.users.push(initUser);
+    }
+  }
+  if (parsed.paymentMethods.length === 0) {
+    parsed.paymentMethods = initial.paymentMethods;
+  }
+  if (parsed.systemSettings.length === 0) {
+    parsed.systemSettings = initial.systemSettings;
+  }
+  return parsed;
+}
+
 export function loadLocalDB(): MockDB {
   if (memoryDB) return memoryDB;
 
@@ -172,40 +218,8 @@ export function loadLocalDB(): MockDB {
     }
     if (fs.existsSync(DB_FILE)) {
       const content = fs.readFileSync(DB_FILE, "utf-8");
-      memoryDB = JSON.parse(content);
-      // Ensure all collections exist
-      if (!memoryDB!.emailOtps) memoryDB!.emailOtps = [];
-      if (!memoryDB!.investments) memoryDB!.investments = [];
-      if (!memoryDB!.investmentAccruals) memoryDB!.investmentAccruals = [];
-      if (!memoryDB!.interestRates) memoryDB!.interestRates = [];
-      if (!memoryDB!.bankAccounts) memoryDB!.bankAccounts = [];
-      if (!memoryDB!.kycDocuments) memoryDB!.kycDocuments = [];
-      if (!memoryDB!.newsArticles) memoryDB!.newsArticles = [];
-      if (!memoryDB!.supportTickets) memoryDB!.supportTickets = [];
-      if (!memoryDB!.notifications) memoryDB!.notifications = [];
-      if (!memoryDB!.paymentMethods) memoryDB!.paymentMethods = [];
-
-      // Migrate legacy @instainvest.com demo emails to @instaintrest.com
-      let migrated = false;
-      const initial = getInitialData();
-      for (const initUser of initial.users) {
-        const existingById = memoryDB!.users.find((u) => u.id === initUser.id);
-        const existingByEmail = memoryDB!.users.find(
-          (u) => u.email?.toLowerCase() === initUser.email.toLowerCase()
-        );
-        if (existingById && existingById.email !== initUser.email) {
-          existingById.email = initUser.email;
-          existingById.uniqueId = existingById.uniqueId || initUser.uniqueId;
-          migrated = true;
-        } else if (!existingById && !existingByEmail) {
-          memoryDB!.users.push(initUser);
-          migrated = true;
-        }
-      }
-      if (migrated) {
-        saveLocalDB();
-      }
-      return memoryDB!;
+      memoryDB = normalizeDB(JSON.parse(content));
+      return memoryDB;
     }
   } catch (e) {
     console.warn("Failed to read local db file, re-seeding Insta Intrest defaults", e);
@@ -228,6 +242,81 @@ export function saveLocalDB() {
   }
 }
 
+export async function loadDB(): Promise<MockDB> {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return loadLocalDB();
+  }
+
+  // Coalesce parallel calls inside a single request (e.g. Promise.all) within 400ms
+  if (memoryDB && Date.now() - lastCloudFetchAt < 400) {
+    return memoryDB;
+  }
+
+  if (inflightLoad) {
+    return inflightLoad;
+  }
+
+  inflightLoad = (async () => {
+    try {
+      let url = blobUrlCache;
+      if (!url) {
+        const res = await list({ prefix: BLOB_KEY, limit: 5 });
+        const exact = res.blobs.find((b) => b.pathname === BLOB_KEY) || res.blobs[0];
+        if (exact) {
+          url = exact.url;
+          blobUrlCache = url;
+        }
+      }
+
+      if (url) {
+        const sep = url.includes("?") ? "&" : "?";
+        const resp = await fetch(`${url}${sep}t=${Date.now()}`, { cache: "no-store" });
+        if (resp.ok) {
+          const parsed = (await resp.json()) as MockDB;
+          memoryDB = normalizeDB(parsed);
+          lastCloudFetchAt = Date.now();
+          return memoryDB;
+        }
+      }
+
+      // First-time cloud seed
+      memoryDB = getInitialData();
+      await persistDB();
+      return memoryDB;
+    } catch (e) {
+      console.error("Vercel Blob loadDB fallback to local:", e);
+      return loadLocalDB();
+    } finally {
+      inflightLoad = null;
+    }
+  })();
+
+  return inflightLoad;
+}
+
+export async function persistDB(): Promise<void> {
+  if (!memoryDB) return;
+  saveLocalDB();
+
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return;
+  }
+
+  try {
+    const res = await put(BLOB_KEY, JSON.stringify(memoryDB), {
+      access: "public",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: "application/json",
+      cacheControlMaxAge: 0,
+    });
+    blobUrlCache = res.url;
+    lastCloudFetchAt = Date.now();
+  } catch (e) {
+    console.error("Failed to persist DB to Vercel Blob:", e);
+  }
+}
+
 async function isPostgresAvailable(): Promise<boolean> {
   if (usePrisma !== null) return usePrisma;
   try {
@@ -240,14 +329,14 @@ async function isPostgresAvailable(): Promise<boolean> {
   }
 }
 
-export function ensureSessionUser(session: {
+export async function ensureSessionUser(session: {
   userId: string;
   email?: string | null;
   phone?: string | null;
   role: string;
   fullName: string;
 }) {
-  const local = loadLocalDB();
+  const local = await loadDB();
   let user = local.users.find((u) => u.id === session.userId);
   let changed = false;
 
@@ -296,7 +385,7 @@ export function ensureSessionUser(session: {
   }
 
   if (changed) {
-    saveLocalDB();
+    await persistDB();
   }
 
   return { user, wallet };
@@ -309,7 +398,7 @@ export const db = {
 
   user: {
     async findFirst({ where }: { where?: any } = {}) {
-      const data = loadLocalDB();
+      const data = await loadDB();
       return (
         data.users.find((u) => {
           if (!where) return true;
@@ -329,7 +418,7 @@ export const db = {
     },
 
     async findUnique({ where }: { where: { id?: string; email?: string } }) {
-      const data = loadLocalDB();
+      const data = await loadDB();
       return (
         data.users.find(
           (u) =>
@@ -340,7 +429,7 @@ export const db = {
     },
 
     async findMany({ where }: any = {}) {
-      const data = loadLocalDB();
+      const data = await loadDB();
       let res = data.users.map((u) => {
         const wallet = data.wallets.find((w) => w.userId === u.id);
         const investments = (data.investments || []).filter((inv) => inv.userId === u.id);
@@ -354,13 +443,13 @@ export const db = {
     },
 
     async count({ where }: any = {}) {
-      const data = loadLocalDB();
+      const data = await loadDB();
       if (where?.role) return data.users.filter((u) => u.role === where.role).length;
       return data.users.length;
     },
 
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const uniqueNum = Math.floor(1000 + Math.random() * 9000);
       const newUser = {
         id: `usr-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -387,23 +476,23 @@ export const db = {
         updatedAt: new Date().toISOString(),
       };
       local.wallets.push(newWallet);
-      saveLocalDB();
+      await persistDB();
       return newUser;
     },
 
     async update({ where, data }: { where: { id: string }; data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const user = local.users.find((u) => u.id === where.id);
       if (!user) throw new Error("User not found");
       Object.assign(user, { ...data, updatedAt: new Date().toISOString() });
-      saveLocalDB();
+      await persistDB();
       return user;
     },
   },
 
   emailOtp: {
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const item = {
         id: `otp-${Date.now()}`,
         createdAt: new Date().toISOString(),
@@ -412,12 +501,12 @@ export const db = {
         ...data,
       };
       local.emailOtps.unshift(item);
-      saveLocalDB();
+      await persistDB();
       return item;
     },
 
     async findFirst({ where }: { where: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       return (
         local.emailOtps.find((o) => {
           if (where.email && o.email?.toLowerCase() !== where.email.toLowerCase()) return false;
@@ -429,11 +518,11 @@ export const db = {
     },
 
     async update({ where, data }: { where: { id: string }; data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const otp = local.emailOtps.find((o) => o.id === where.id);
       if (otp) {
         Object.assign(otp, data);
-        saveLocalDB();
+        await persistDB();
       }
       return otp;
     },
@@ -441,7 +530,7 @@ export const db = {
 
   wallet: {
     async findUnique({ where }: { where: { userId?: string; id?: string } }) {
-      const data = loadLocalDB();
+      const data = await loadDB();
       return (
         data.wallets.find(
           (w) => (where.userId && w.userId === where.userId) || (where.id && w.id === where.id)
@@ -450,12 +539,12 @@ export const db = {
     },
 
     async findMany() {
-      const local = loadLocalDB();
+      const local = await loadDB();
       return local.wallets || [];
     },
 
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const item = {
         id: `wal-${Date.now()}`,
         balance: 0,
@@ -470,12 +559,12 @@ export const db = {
         ...data,
       };
       local.wallets.push(item);
-      saveLocalDB();
+      await persistDB();
       return item;
     },
 
     async update({ where, data }: { where: { id?: string; userId?: string }; data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const wallet = local.wallets.find(
         (w) => (where.id && w.id === where.id) || (where.userId && w.userId === where.userId)
       );
@@ -489,12 +578,12 @@ export const db = {
         totalWithdrawn: Number(data.totalWithdrawn ?? wallet.totalWithdrawn),
         updatedAt: new Date().toISOString(),
       });
-      saveLocalDB();
+      await persistDB();
       return wallet;
     },
 
     async aggregate({ _sum }: any) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const sum: Record<string, number> = {};
       if (_sum?.balance) sum.balance = local.wallets.reduce((acc, w) => acc + Number(w.balance), 0);
       if (_sum?.totalCredited) sum.totalCredited = local.wallets.reduce((acc, w) => acc + Number(w.totalCredited), 0);
@@ -506,7 +595,7 @@ export const db = {
 
   investment: {
     async findMany({ where }: { where?: { userId?: string; status?: string } } = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = local.investments || [];
       if (where?.userId) list = list.filter((i) => i.userId === where.userId);
       if (where?.status) list = list.filter((i) => i.status === where.status);
@@ -514,12 +603,12 @@ export const db = {
     },
 
     async findUnique({ where }: { where: { id: string } }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       return (local.investments || []).find((i) => i.id === where.id) || null;
     },
 
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const item = {
         id: `inv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         status: "ACTIVE",
@@ -532,12 +621,12 @@ export const db = {
         principal: Number(data.principal),
       };
       local.investments.push(item);
-      saveLocalDB();
+      await persistDB();
       return item;
     },
 
     async update({ where, data }: { where: { id: string }; data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const inv = (local.investments || []).find((i) => i.id === where.id);
       if (!inv) throw new Error("Investment not found");
       Object.assign(inv, {
@@ -546,14 +635,14 @@ export const db = {
         accruedEarnings: Number(data.accruedEarnings ?? inv.accruedEarnings),
         updatedAt: new Date().toISOString(),
       });
-      saveLocalDB();
+      await persistDB();
       return inv;
     },
   },
 
   depositRequest: {
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const req = {
         id: `dep-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         createdAt: new Date().toISOString(),
@@ -567,12 +656,12 @@ export const db = {
         amount: Number(data.amount),
       };
       local.depositRequests.unshift(req);
-      saveLocalDB();
+      await persistDB();
       return req;
     },
 
     async findUnique({ where }: { where: { utrNumber?: string; id?: string } }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       return (
         local.depositRequests.find(
           (d) =>
@@ -583,7 +672,7 @@ export const db = {
     },
 
     async findMany({ where, take }: any = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = local.depositRequests.map((d) => {
         const user = local.users.find((u) => u.id === d.userId);
         const verifiedBy = local.users.find((u) => u.id === d.verifiedById);
@@ -601,18 +690,18 @@ export const db = {
     },
 
     async update({ where, data }: { where: { id: string }; data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const d = local.depositRequests.find((r) => r.id === where.id);
       if (!d) throw new Error("Deposit request not found");
       Object.assign(d, data);
-      saveLocalDB();
+      await persistDB();
       return d;
     },
   },
 
   withdrawalRequest: {
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const req = {
         id: `with-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         createdAt: new Date().toISOString(),
@@ -626,17 +715,17 @@ export const db = {
         amount: Number(data.amount),
       };
       local.withdrawalRequests.unshift(req);
-      saveLocalDB();
+      await persistDB();
       return req;
     },
 
     async findUnique({ where }: { where: { id: string } }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       return local.withdrawalRequests.find((w) => w.id === where.id) || null;
     },
 
     async findMany({ where, take }: any = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = local.withdrawalRequests.map((w) => {
         const user = local.users.find((u) => u.id === w.userId);
         const processedBy = local.users.find((u) => u.id === w.processedById);
@@ -654,16 +743,16 @@ export const db = {
     },
 
     async update({ where, data }: { where: { id: string }; data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const w = local.withdrawalRequests.find((r) => r.id === where.id);
       if (!w) throw new Error("Withdrawal request not found");
       Object.assign(w, data);
-      saveLocalDB();
+      await persistDB();
       return w;
     },
 
     async aggregate({ where, _sum }: any = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = local.withdrawalRequests || [];
       if (where?.userId) list = list.filter((w) => w.userId === where.userId);
       if (where?.status?.in) list = list.filter((w) => where.status.in.includes(w.status));
@@ -674,14 +763,14 @@ export const db = {
 
   bankAccount: {
     async findMany({ where }: { where?: { userId?: string } } = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = local.bankAccounts || [];
       if (where?.userId) list = list.filter((b) => b.userId === where.userId);
       return list;
     },
 
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const item = {
         id: `bnk-${Date.now()}`,
         isVerified: true,
@@ -689,16 +778,16 @@ export const db = {
         ...data,
       };
       local.bankAccounts.push(item);
-      saveLocalDB();
+      await persistDB();
       return item;
     },
 
     async delete({ where }: { where: { id: string } }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const idx = local.bankAccounts.findIndex((b) => b.id === where.id);
       if (idx !== -1) {
         const removed = local.bankAccounts.splice(idx, 1)[0];
-        saveLocalDB();
+        await persistDB();
         return removed;
       }
       return null;
@@ -707,12 +796,12 @@ export const db = {
 
   kycDocument: {
     async findUnique({ where }: { where: { userId: string } }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       return (local.kycDocuments || []).find((k) => k.userId === where.userId) || null;
     },
 
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const doc = {
         id: `kyc-${Date.now()}`,
         status: "APPROVED",
@@ -722,12 +811,12 @@ export const db = {
       };
       if (!local.kycDocuments) local.kycDocuments = [];
       local.kycDocuments.push(doc);
-      saveLocalDB();
+      await persistDB();
       return doc;
     },
 
     async upsert({ where, update, create }: any) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let doc = (local.kycDocuments || []).find((k) => k.userId === where.userId);
       if (doc) {
         Object.assign(doc, { ...update, updatedAt: new Date().toISOString() });
@@ -742,12 +831,12 @@ export const db = {
         };
         local.kycDocuments.push(doc);
       }
-      saveLocalDB();
+      await persistDB();
       return doc;
     },
 
     async findMany({ where }: any = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = local.kycDocuments || [];
       if (where?.userId) list = list.filter((k) => k.userId === where.userId);
       return list.map((k) => {
@@ -757,11 +846,11 @@ export const db = {
     },
 
     async update({ where, data }: { where: { id: string }; data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const k = local.kycDocuments.find((doc) => doc.id === where.id);
       if (k) {
         Object.assign(k, data);
-        saveLocalDB();
+        await persistDB();
       }
       return k;
     },
@@ -769,7 +858,7 @@ export const db = {
 
   newsArticle: {
     async findMany({ where }: { where?: { category?: string; isPublished?: boolean } } = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = [...(local.newsArticles || [])];
       if (where?.category && where.category !== "All") {
         list = list.filter((n) => n.category?.toLowerCase() === where.category?.toLowerCase());
@@ -786,7 +875,7 @@ export const db = {
     },
 
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const article = {
         id: `news-${Date.now()}`,
         isPinned: false,
@@ -796,25 +885,25 @@ export const db = {
         ...data,
       };
       local.newsArticles.unshift(article);
-      saveLocalDB();
+      await persistDB();
       return article;
     },
 
     async update({ where, data }: { where: { id: string }; data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const article = local.newsArticles.find((n) => n.id === where.id);
       if (!article) throw new Error("Article not found");
       Object.assign(article, data);
-      saveLocalDB();
+      await persistDB();
       return article;
     },
 
     async delete({ where }: { where: { id: string } }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const idx = local.newsArticles.findIndex((n) => n.id === where.id);
       if (idx !== -1) {
         const removed = local.newsArticles.splice(idx, 1)[0];
-        saveLocalDB();
+        await persistDB();
         return removed;
       }
       return null;
@@ -823,7 +912,7 @@ export const db = {
 
   supportTicket: {
     async findMany({ where }: { where?: { userId?: string } } = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = [...(local.supportTickets || [])];
       if (where?.userId) list = list.filter((t) => t.userId === where.userId);
       list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
@@ -831,12 +920,12 @@ export const db = {
     },
 
     async findUnique({ where }: { where: { id: string } }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       return local.supportTickets.find((t) => t.id === where.id) || null;
     },
 
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const ticket = {
         id: `tkt-${Math.floor(1000 + Math.random() * 9000)}`,
         status: "OPEN",
@@ -847,16 +936,16 @@ export const db = {
         ...data,
       };
       local.supportTickets.unshift(ticket);
-      saveLocalDB();
+      await persistDB();
       return ticket;
     },
 
     async update({ where, data }: { where: { id: string }; data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const t = local.supportTickets.find((tick) => tick.id === where.id);
       if (t) {
         Object.assign(t, { ...data, updatedAt: new Date().toISOString() });
-        saveLocalDB();
+        await persistDB();
       }
       return t;
     },
@@ -864,7 +953,7 @@ export const db = {
 
   notification: {
     async findMany({ where }: { where?: { userId?: string } } = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = [...(local.notifications || [])];
       if (where?.userId) list = list.filter((n) => n.userId === where.userId);
       list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -872,7 +961,7 @@ export const db = {
     },
 
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const notif = {
         id: `notif-${Date.now()}`,
         isRead: false,
@@ -880,16 +969,16 @@ export const db = {
         ...data,
       };
       local.notifications.unshift(notif);
-      saveLocalDB();
+      await persistDB();
       return notif;
     },
 
     async update({ where, data }: { where: { id: string }; data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const notif = local.notifications.find((n) => n.id === where.id);
       if (notif) {
         Object.assign(notif, data);
-        saveLocalDB();
+        await persistDB();
       }
       return notif;
     },
@@ -897,59 +986,59 @@ export const db = {
 
   paymentMethod: {
     async findFirst() {
-      const local = loadLocalDB();
+      const local = await loadDB();
       return (local.paymentMethods && local.paymentMethods[0]) || null;
     },
 
     async findMany() {
-      const local = loadLocalDB();
+      const local = await loadDB();
       return local.paymentMethods || [];
     },
 
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       if (!local.paymentMethods) local.paymentMethods = [];
       const item = { id: `pm-${Date.now()}`, createdAt: new Date().toISOString(), ...data };
       local.paymentMethods.push(item);
-      saveLocalDB();
+      await persistDB();
       return item;
     },
 
     async update({ where, data }: { where?: any; data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       if (!local.paymentMethods || !local.paymentMethods[0]) {
         if (!local.paymentMethods) local.paymentMethods = [];
         local.paymentMethods[0] = { id: "pm-01", createdAt: new Date().toISOString() };
       }
       Object.assign(local.paymentMethods[0], { ...data, updatedAt: new Date().toISOString() });
-      saveLocalDB();
+      await persistDB();
       return local.paymentMethods[0];
     },
   },
 
   dailyEarningsLog: {
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       if (!local.dailyEarningsLogs) local.dailyEarningsLogs = [];
       const item = { id: `earn-${Date.now()}`, createdAt: new Date().toISOString(), ...data };
       local.dailyEarningsLogs.unshift(item);
-      saveLocalDB();
+      await persistDB();
       return item;
     },
     async findFirst({ where }: any = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = local.dailyEarningsLogs || [];
       if (where?.userId) list = list.filter((l: any) => l.userId === where.userId);
       return list[0] || null;
     },
     async findMany({ where }: any = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = local.dailyEarningsLogs || [];
       if (where?.userId) list = list.filter((l: any) => l.userId === where.userId);
       return list;
     },
     async aggregate({ _sum, where }: any) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = local.dailyEarningsLogs || [];
       if (where?.userId) list = list.filter((l: any) => l.userId === where.userId);
       const amountCredited = list.reduce((acc: number, l: any) => acc + Number(l.amountCredited || 0), 0);
@@ -1001,7 +1090,7 @@ export const db = {
 
   ledgerEntry: {
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const entry = {
         id: `led-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         createdAt: new Date().toISOString(),
@@ -1011,12 +1100,12 @@ export const db = {
         balanceAfter: Number(data.balanceAfter),
       };
       local.ledgerEntries.unshift(entry);
-      saveLocalDB();
+      await persistDB();
       return entry;
     },
 
     async findMany({ where, take }: any = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let entries = [...local.ledgerEntries];
       if (where?.userId) entries = entries.filter((e) => e.userId === where.userId);
       if (where?.type) entries = entries.filter((e) => e.type === where.type);
@@ -1028,17 +1117,17 @@ export const db = {
 
   systemSetting: {
     async findUnique({ where }: { where: { key: string } }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       return local.systemSettings.find((s) => s.key === where.key) || null;
     },
 
     async findMany() {
-      const local = loadLocalDB();
+      const local = await loadDB();
       return local.systemSettings;
     },
 
     async upsert({ where, update, create }: any) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let s = local.systemSettings.find((x) => x.key === where.key);
       if (s) {
         Object.assign(s, update);
@@ -1046,14 +1135,14 @@ export const db = {
         s = { ...create };
         local.systemSettings.push(s);
       }
-      saveLocalDB();
+      await persistDB();
       return s;
     },
   },
 
   auditLog: {
     async findMany({ take }: { take?: number } = {}) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       let list = [...(local.auditLogs || [])];
       list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       if (take) list = list.slice(0, take);
@@ -1061,14 +1150,14 @@ export const db = {
     },
 
     async create({ data }: { data: any }) {
-      const local = loadLocalDB();
+      const local = await loadDB();
       const log = {
         id: `aud-${Date.now()}`,
         createdAt: new Date().toISOString(),
         ...data,
       };
       local.auditLogs.unshift(log);
-      saveLocalDB();
+      await persistDB();
       return log;
     },
   },

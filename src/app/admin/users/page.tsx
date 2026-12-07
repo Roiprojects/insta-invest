@@ -72,6 +72,15 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     fetchUsers();
+    const onFocus = () => fetchUsers();
+    window.addEventListener("focus", onFocus);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") fetchUsers();
+    }, 20000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      clearInterval(timer);
+    };
   }, []);
 
   const getKycForUser = (userId: string) =>

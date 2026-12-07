@@ -137,7 +137,7 @@ export default function SuperAdminWorkspace() {
 
   const loadDashboard = async () => {
     try {
-      const res = await fetch("/api/superadmin/dashboard-data");
+      const res = await fetch("/api/superadmin/dashboard-data", { cache: "no-store" });
       if (res.ok) {
         const json = await res.json();
         setData(json);
@@ -160,6 +160,15 @@ export default function SuperAdminWorkspace() {
 
   useEffect(() => {
     loadDashboard();
+    const onFocus = () => loadDashboard();
+    window.addEventListener("focus", onFocus);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") loadDashboard();
+    }, 20000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      clearInterval(timer);
+    };
   }, []);
 
   // Recharge approval / rejection

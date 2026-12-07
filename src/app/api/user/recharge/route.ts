@@ -8,7 +8,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  ensureSessionUser(session);
+  await ensureSessionUser(session);
 
   // Get active payment methods configured by Super Admin
   const paymentMethods = await db.paymentMethod.findMany();
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    ensureSessionUser(session);
+    await ensureSessionUser(session);
 
     const { amount, utrNumber, proofImageUrl } = await request.json();
 

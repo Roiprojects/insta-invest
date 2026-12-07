@@ -43,6 +43,7 @@ function formatDate(iso: string) {
 
 export default function NewsPage() {
   const [articles, setArticles] = useState<NewsArticle[]>([]);
+  const [dailyRate, setDailyRate] = useState<number>(0.15);
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -51,10 +52,17 @@ export default function NewsPage() {
   const loadNews = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/news");
+      const [res, cfgRes] = await Promise.all([
+        fetch("/api/news", { cache: "no-store" }),
+        fetch("/api/platform-config", { cache: "no-store" }),
+      ]);
       if (res.ok) {
         const json = await res.json();
         setArticles(json.articles || []);
+      }
+      if (cfgRes.ok) {
+        const cfg = await cfgRes.json();
+        if (typeof cfg.dailyRate === "number") setDailyRate(cfg.dailyRate);
       }
     } catch {
       // keep current state
@@ -133,7 +141,7 @@ export default function NewsPage() {
               </div>
               <div>
                 <div className="text-2xl font-bold text-[#00E09E] tabular-nums">
-                  0.15% / day
+                  {dailyRate}% / day
                 </div>
                 <p className="text-xs text-white/75 mt-1">
                   Start investing from ₹1,000 with transparent ledger tracking.

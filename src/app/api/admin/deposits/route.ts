@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { db, loadLocalDB, saveLocalDB } from "@/lib/db";
+import { db, loadDB, persistDB } from "@/lib/db";
 import { executeLedgerTransaction } from "@/lib/ledger";
 
 export async function GET() {
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid action parameters" }, { status: 400 });
     }
 
-    const local = loadLocalDB();
+    const local = await loadDB();
     let deposit = local.depositRequests.find((d: any) =>
       d.id === depositId ||
       d.id === `dep-0${depositId.replace("dep-", "")}` ||
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
       deposit.rejectionReason = rejectionReason || "Payment details not verified or invalid UTR";
       deposit.verifiedById = performedBy;
       deposit.verifiedAt = new Date().toISOString();
-      saveLocalDB();
+      await persistDB();
       return NextResponse.json({ success: true, deposit });
     }
 
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     deposit.status = "APPROVED";
     deposit.verifiedById = performedBy;
     deposit.verifiedAt = new Date().toISOString();
-    saveLocalDB();
+    await persistDB();
 
     const targetUserId = deposit.userId || "usr-demo-01";
     let updatedWallet = null;
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
         wallet.balance = Number(wallet.balance) + Number(deposit.amount);
         wallet.totalCredited = Number(wallet.totalCredited) + Number(deposit.amount);
         wallet.updatedAt = new Date().toISOString();
-        saveLocalDB();
+        await persistDB();
         updatedWallet = wallet;
       }
     }

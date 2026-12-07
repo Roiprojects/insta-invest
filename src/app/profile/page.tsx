@@ -135,7 +135,7 @@ function AccountContent() {
   const loadHub = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/user/profile-hub");
+      const res = await fetch("/api/user/profile-hub", { cache: "no-store" });
       if (res.status === 401) {
         setLoggedIn(false);
         return;
@@ -151,6 +151,9 @@ function AccountContent() {
 
   useEffect(() => {
     loadHub();
+    const onFocus = () => loadHub();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, [loadHub]);
 
   const user = data?.user || { fullName: "Investor", email: "", uniqueId: "", kycStatus: "PENDING" };
