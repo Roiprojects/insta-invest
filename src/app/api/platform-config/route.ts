@@ -18,19 +18,20 @@ export async function GET() {
       upiId: "instaintrest@okhdfcbank",
       accountName: "Insta Interest Private Limited",
       qrCodeUrl:
-        "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=upi://pay?pa=instaintrest@okhdfcbank&pn=InstaInterest",
+        "https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=8&data=upi://pay?pa=instaintrest@okhdfcbank&pn=InstaInterest",
       instructions:
         "Pay via any UPI app, enter the exact 12-digit UTR, and upload the confirmation screenshot.",
     };
 
     const upiId = activePm.upiId || "instaintrest@okhdfcbank";
     const accountName = activePm.accountName || activePm.beneficiaryName || "Insta Interest";
-    const qrCodeUrl =
+    const rawQr =
       activePm.qrCodeUrl ||
       activePm.qrImageUrl ||
-      `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(
+      `https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=8&data=${encodeURIComponent(
         `upi://pay?pa=${upiId}&pn=${accountName}`
       )}`;
+    const qrCodeUrl = rawQr.replace(/size=\d+x\d+/i, "size=400x400&margin=8");
 
     return NextResponse.json(
       {

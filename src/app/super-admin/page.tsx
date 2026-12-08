@@ -367,7 +367,7 @@ export default function SuperAdminWorkspace() {
           summary: newsSummary.trim(),
           category: newsCategory,
           imageUrl:
-            "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=800&q=80",
+            "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=90",
           source: "Insta Intrest Newsroom",
           isPublished: true,
         }),

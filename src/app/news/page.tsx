@@ -235,12 +235,14 @@ export default function NewsPage() {
                 className="group rounded-2xl bg-white border border-[#E8EBF0] hover:border-[#5A298A]/50 shadow-[0_2px_12px_rgba(16,24,40,0.04)] hover:shadow-[0_10px_28px_rgba(90,41,138,0.09)] transition-all duration-200 cursor-pointer overflow-hidden grid grid-cols-1 md:grid-cols-12"
               >
                 {filtered[0].imageUrl && (
-                  <div className="md:col-span-5 h-56 md:h-auto bg-[#F3F4F6] overflow-hidden">
+                  <div className="md:col-span-5 h-60 md:h-auto min-h-[240px] bg-[#F3F4F6] overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={filtered[0].imageUrl}
                       alt={filtered[0].title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      loading="eager"
+                      decoding="async"
+                      className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                     />
                   </div>
                 )}
@@ -312,12 +314,14 @@ export default function NewsPage() {
                   </div>
 
                   {article.imageUrl && (
-                    <div className="w-24 h-24 rounded-xl overflow-hidden bg-[#F3F4F6] shrink-0 self-center">
+                    <div className="w-28 h-24 sm:w-32 sm:h-24 rounded-xl overflow-hidden bg-[#F3F4F6] shrink-0 self-center">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={article.imageUrl}
-                        alt=""
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        alt={article.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
                       />
                     </div>
                   )}
@@ -353,12 +357,12 @@ export default function NewsPage() {
 
             <div className="p-6 space-y-4">
               {selected.imageUrl && (
-                <div className="w-full h-52 rounded-xl overflow-hidden bg-[#F3F4F6]">
+                <div className="w-full h-64 rounded-xl overflow-hidden bg-[#F3F4F6]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={selected.imageUrl}
                     alt={selected.title}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover object-center"
                   />
                 </div>
               )}

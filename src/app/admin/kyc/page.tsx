@@ -333,12 +333,12 @@ export default function AdminKycPage() {
             </div>
 
             {inspectDoc.doc.documentUrl && (
-              <div className="rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] p-2 flex items-center justify-center max-h-80 overflow-hidden">
+              <div className="rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] p-2 flex items-center justify-center max-h-[440px] overflow-auto">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={inspectDoc.doc.documentUrl}
                   alt="Full KYC ID"
-                  className="max-h-72 object-contain"
+                  className="max-h-[420px] w-auto object-contain"
                 />
               </div>
             )}

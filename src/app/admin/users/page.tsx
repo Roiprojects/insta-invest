@@ -446,12 +446,12 @@ export default function AdminUsersPage() {
                   {inspectedDoc.documentUrl && (
                     <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3">
                       <p className="text-[11px] font-semibold text-[#6B7280] mb-2">Uploaded ID Photo</p>
-                      <div className="max-h-64 flex items-center justify-center overflow-hidden rounded-lg bg-white border border-[#E5E7EB]">
+                      <div className="max-h-[420px] flex items-center justify-center overflow-auto rounded-lg bg-white border border-[#E5E7EB] p-1">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={inspectedDoc.documentUrl}
                           alt="KYC Document"
-                          className="max-h-64 object-contain"
+                          className="max-h-[400px] w-auto object-contain"
                         />
                       </div>
                     </div>

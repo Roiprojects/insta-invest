@@ -14,21 +14,36 @@ const RSS_SOURCES: RssFeedSource[] = [
     url: "https://feeds.bbci.co.uk/news/world/rss.xml",
     category: "INTERNATIONAL",
     source: "BBC World",
-    fallbackImage: "https://images.unsplash.com/photo-1486325212027-8081e485255e?auto=format&fit=crop&w=600&q=80",
+    fallbackImage: "https://images.unsplash.com/photo-1486325212027-8081e485255e?auto=format&fit=crop&w=1200&q=90",
   },
   {
     url: "https://feeds.bbci.co.uk/news/business/rss.xml",
     category: "WORLD ECONOMY",
     source: "BBC Business",
-    fallbackImage: "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80",
+    fallbackImage: "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=90",
   },
   {
     url: "https://feeds.bbci.co.uk/news/technology/rss.xml",
     category: "TECHNOLOGY",
     source: "BBC Technology",
-    fallbackImage: "https://images.unsplash.com/photo-1677442135703-1787eea5ce01?auto=format&fit=crop&w=600&q=80",
+    fallbackImage: "https://images.unsplash.com/photo-1677442135703-1787eea5ce01?auto=format&fit=crop&w=1200&q=90",
   },
 ];
+
+function upgradeImageClarity(url: string): string {
+  if (!url) return url;
+  // Upgrade BBC ichef tiny 240px thumbnails to crisp 976px HD
+  if (url.includes("ichef.bbci.co.uk")) {
+    return url
+      .replace(/\/ace\/standard\/\d+\//i, "/ace/standard/976/")
+      .replace(/\/news\/\d+\//i, "/news/976/");
+  }
+  // Upgrade Unsplash thumbnails to crisp 1200px high-quality
+  if (url.includes("images.unsplash.com")) {
+    return url.replace(/w=\d+/g, "w=1200").replace(/q=\d+/g, "q=90");
+  }
+  return url;
+}
 
 function stripHtml(text: string): string {
   return text
@@ -52,7 +67,7 @@ async function fetchRssFeed(feed: RssFeedSource) {
     const xml = await res.text();
     const items = xml.match(/<item[\s\S]*?<\/item>/gi) || [];
 
-    return items.slice(0, 4).map((item, idx) => {
+    return items.slice(0, 6).map((item, idx) => {
       const titleMatch = item.match(/<title>([\s\S]*?)<\/title>/i);
       const descMatch = item.match(/<description>([\s\S]*?)<\/description>/i);
       const linkMatch = item.match(/<link>([\s\S]*?)<\/link>/i);
@@ -63,6 +78,7 @@ async function fetchRssFeed(feed: RssFeedSource) {
       const summary = descMatch ? stripHtml(descMatch[1]) : "";
       const sourceUrl = linkMatch ? stripHtml(linkMatch[1]) : null;
       const publishedAt = pubMatch ? new Date(stripHtml(pubMatch[1])).toISOString() : new Date().toISOString();
+      const rawImg = mediaMatch ? mediaMatch[1] : feed.fallbackImage;
 
       return {
         id: `rss-${feed.category.toLowerCase().replace(/\s+/g, "-")}-${idx}`,
@@ -70,7 +86,7 @@ async function fetchRssFeed(feed: RssFeedSource) {
         summary,
         content: summary,
         category: feed.category,
-        imageUrl: mediaMatch ? mediaMatch[1] : feed.fallbackImage,
+        imageUrl: upgradeImageClarity(rawImg),
         source: feed.source,
         sourceUrl,
         isPinned: false,
@@ -96,9 +112,18 @@ export async function GET(request: Request) {
     });
 
     const rssBatches = await Promise.all(RSS_SOURCES.map(fetchRssFeed));
-    const rssArticles = rssBatches.flat();
+    const seenTitles = new Set<string>();
+    const rssArticles = rssBatches.flat().filter((a) => {
+      const key = a.title.trim().toLowerCase();
+      if (seenTitles.has(key)) return false;
+      seenTitles.add(key);
+      return true;
+    });
 
-    let articles = [...dbArticles, ...rssArticles];
+    let articles = [
+      ...dbArticles.map((a: any) => ({ ...a, imageUrl: upgradeImageClarity(a.imageUrl) })),
+      ...rssArticles,
+    ];
 
     if (category && category !== "All" && category !== "ALL") {
       const catUpper = category.toUpperCase();
@@ -170,7 +195,9 @@ export async function POST(request: Request) {
         summary: cleanSummary,
         content: content ? content.toString().trim() : cleanSummary,
         category: cleanCategory,
-        imageUrl: imageUrl || "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=800&q=80",
+        imageUrl: upgradeImageClarity(
+          imageUrl || "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=90"
+        ),
         source: source || "Insta Intrest Newsroom",
         sourceUrl: sourceUrl || "",
         isPinned: Boolean(isPinned),

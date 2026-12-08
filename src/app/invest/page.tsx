@@ -45,7 +45,7 @@ function fmt(n: number) {
   return "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** Compress uploaded payment screenshot to a compact JPEG data URL (max 900px wide) */
+/** Compress uploaded payment screenshot cleanly while preserving full text/UTR clarity (max 1400px, 90% JPEG) */
 function compressImageToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -54,7 +54,7 @@ function compressImageToDataUrl(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error("Invalid image file."));
       img.onload = () => {
-        const maxW = 900;
+        const maxW = 1400;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const canvas = document.createElement("canvas");
         canvas.width = Math.round(img.width * scale);
@@ -64,8 +64,10 @@ function compressImageToDataUrl(file: File): Promise<string> {
           resolve(String(reader.result));
           return;
         }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.78));
+        resolve(canvas.toDataURL("image/jpeg", 0.90));
       };
       img.src = String(reader.result);
     };
@@ -416,7 +418,7 @@ function InvestContent() {
 
   const resolvedQrUrl =
     upiQrUrl ||
-    `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
+    `https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=8&data=${encodeURIComponent(
       `upi://pay?pa=${upiId}&pn=${upiAccountName}`
     )}`;
 
@@ -1023,7 +1025,8 @@ function InvestContent() {
                           <img
                             src={resolvedQrUrl}
                             alt="UPI QR"
-                            className="w-36 h-36 rounded-lg border border-[#E5E7EB] bg-white p-1"
+                            style={{ imageRendering: "pixelated" }}
+                            className="w-44 h-44 rounded-xl border border-[#E5E7EB] bg-white p-1.5 shadow-xs"
                           />
                         </div>
                       )}
