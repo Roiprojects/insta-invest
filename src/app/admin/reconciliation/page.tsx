@@ -22,7 +22,7 @@ export default function AdminReconciliationPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/superadmin/dashboard-data");
+      const res = await fetch("/api/superadmin/dashboard-data", { cache: "no-store" });
       if (res.ok) {
         setData(await res.json());
       }
@@ -42,10 +42,10 @@ export default function AdminReconciliationPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-[11px] font-bold text-[#00875F] tracking-wider uppercase">
+          <span className="text-[11px] font-bold text-[#5A298A] tracking-wider uppercase">
             TREASURY AUDIT
           </span>
-          <h1 className="font-editorial text-3xl font-bold text-[#0F172A] mt-0.5">
+          <h1 className="text-2xl font-bold text-[#111827] tracking-tight mt-0.5">
             Ledger Reconciliation
           </h1>
           <p className="text-xs text-[#64748B] mt-1">
@@ -130,7 +130,7 @@ export default function AdminReconciliationPage() {
       <div className="card overflow-hidden">
         <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
           <h2 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
-            <Scale className="w-4 h-4 text-[#00875F]" />
+            <Scale className="w-4 h-4 text-[#5A298A]" />
             Recent Ledger Entries
           </h2>
           <span className="text-xs text-[#64748B]">{data?.ledger?.length || 0} entries</span>

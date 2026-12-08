@@ -441,24 +441,27 @@ export default function SuperAdminWorkspace() {
   const sampleAuditTrail = data?.auditLogs?.slice(0, 5) || [];
 
   return (
-    <div className="min-h-screen flex bg-[#F7F8FA]">
+    <div className="min-h-screen flex bg-[#F4F5F8] text-[#111827]">
       {/* ===================================================================== */}
-      {/* SIDEBAR — Upstox Deep Royal Purple                                    */}
+      {/* SIDEBAR — Authentic Upstox Partner CRM Clean White Rail               */}
       {/* ===================================================================== */}
       <aside
-        className="fixed inset-y-0 left-0 z-30 flex flex-col border-r border-white/10"
-        style={{ width: 240, background: "linear-gradient(180deg, #2D114D 0%, #3F1969 100%)" }}
+        className="fixed inset-y-0 left-0 z-30 flex flex-col bg-white border-r border-[#E5E7EB]"
+        style={{ width: 248 }}
       >
         {/* Logo */}
-        <div className="px-5 py-5 border-b border-white/10">
-          <Logo variant="light" href="/super-admin" />
-          <p className="text-[10px] uppercase tracking-widest text-[#C4B5FD] font-bold mt-2">
-            Super Admin
-          </p>
+        <div className="h-[60px] px-5 border-b border-[#E5E7EB] flex items-center justify-between">
+          <Logo variant="default" size="sm" href="/super-admin" />
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#F6F1FC] text-[#5A298A] border border-[#E4D5F7]">
+            SUPER
+          </span>
         </div>
 
         {/* Nav items */}
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">
+        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+          <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-[#9CA3AF]">
+            GOVERNANCE CRM
+          </p>
           {ADMIN_MODULES.map((mod) => {
             const Icon = mod.icon;
             const active = activeTab === mod.id;
@@ -466,26 +469,30 @@ export default function SuperAdminWorkspace() {
               <button
                 key={mod.id}
                 onClick={() => { setActiveTab(mod.id); setActionSuccess(""); }}
-                className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition text-left cursor-pointer"
-                style={
+                className={`relative w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[12.5px] transition text-left cursor-pointer ${
                   active
-                    ? { background: "#5A298A", color: "#ffffff", fontWeight: 700, border: "1px solid rgba(255,255,255,0.15)" }
-                    : { color: "rgba(255,255,255,0.75)" }
-                }
-                onMouseEnter={(e) => { if (!active) (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.08)"; }}
-                onMouseLeave={(e) => { if (!active) (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
+                    ? "bg-[#F6F1FC] text-[#5A298A] font-bold"
+                    : "text-[#4B5563] hover:text-[#111827] hover:bg-[#F4F5F8] font-medium"
+                }`}
               >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="w-4 h-4 shrink-0" style={{ color: active ? "#00E09E" : "#C4B5FD" }} />
+                {active && (
+                  <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#5A298A]" />
+                )}
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      active ? "text-[#5A298A]" : "text-[#9CA3AF]"
+                    }`}
+                  />
                   <span className="truncate">{mod.label}</span>
                 </span>
                 {mod.id === "recharges" && metrics.pendingRechargesCount > 0 && (
-                  <span className="text-[10px] font-bold px-1.5 rounded-full bg-[#00E09E] text-[#111827]">
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#5A298A] text-white leading-none">
                     {metrics.pendingRechargesCount}
                   </span>
                 )}
                 {mod.id === "withdrawals" && metrics.pendingWithdrawalsCount > 0 && (
-                  <span className="text-[10px] font-bold px-1.5 rounded-full bg-[#FDE68A] text-[#111827]">
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#EB5B3C] text-white leading-none">
                     {metrics.pendingWithdrawalsCount}
                   </span>
                 )}
@@ -493,49 +500,55 @@ export default function SuperAdminWorkspace() {
             );
           })}
         </nav>
+
+        <div className="p-3 border-t border-[#E5E7EB] bg-[#FAFAFC]">
+          <Link
+            href="/admin"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-bold bg-[#F6F1FC] hover:bg-[#ECE1FA] text-[#5A298A] border border-[#E4D5F7] transition"
+          >
+            Open Operations CRM →
+          </Link>
+        </div>
       </aside>
 
       {/* ===================================================================== */}
-      {/* MAIN AREA  ml-[240px]                                                 */}
+      {/* MAIN AREA  ml-[248px]                                                 */}
       {/* ===================================================================== */}
-      <div className="flex-1 flex flex-col" style={{ marginLeft: 240 }}>
+      <div className="flex-1 flex flex-col" style={{ marginLeft: 248 }}>
 
         {/* ── Top Header bar ─────────────────────────────────────────────── */}
         <header
-          className="sticky top-0 z-20 flex items-center justify-between px-8 border-b border-[#E2E8F0]"
+          className="sticky top-0 z-20 flex items-center justify-between px-8 border-b border-[#E5E7EB]"
           style={{ height: 60, background: "#ffffff" }}
         >
           {/* Left label */}
-          <span className="text-xs font-bold tracking-widest text-[#64748B] uppercase">
-            Super Admin
+          <span className="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wider uppercase text-[#5A298A] bg-[#F6F1FC] border border-[#E4D5F7]">
+            Super Admin Governance CRM
           </span>
 
           {/* Right: bell + user badge */}
           <div className="flex items-center gap-3">
             <Link
               href="/news"
-              className="text-xs text-[#64748B] hover:text-[#00875F] transition flex items-center gap-1"
+              className="text-xs font-semibold text-[#525866] hover:text-[#5A298A] transition flex items-center gap-1"
             >
-              <span>User View</span>
+              <span>Investor App</span>
               <ExternalLink className="w-3 h-3" />
             </Link>
             <button
               onClick={() => { setActiveTab("audit_logs"); setActionSuccess(""); }}
               title="View Audit Logs"
-              className="relative p-2 rounded-lg hover:bg-[#F5F8F9] transition cursor-pointer"
+              className="relative p-2 rounded-md hover:bg-[#F6F1FC] text-[#525866] hover:text-[#5A298A] transition cursor-pointer"
             >
-              <Bell className="w-4.5 h-4.5 text-[#64748B]" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#00875F]" />
+              <Bell className="w-4 h-4" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#5A298A]" />
             </button>
             <Link
               href="/login"
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#E2E8F0] hover:bg-[#F5F8F9] transition text-xs font-semibold text-[#101828]"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-[#E5E7EB] hover:border-[#5A298A]/50 transition text-xs font-bold text-[#111827]"
               title="Switch Account / Sign Out"
             >
-              <span
-                className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-extrabold"
-                style={{ background: "#F5C451", color: "#004D38" }}
-              >
+              <span className="w-6 h-6 rounded bg-[#5A298A] text-white flex items-center justify-center text-[10px] font-extrabold">
                 SA
               </span>
               Super Admin · Sign Out
@@ -544,16 +557,16 @@ export default function SuperAdminWorkspace() {
         </header>
 
         {/* ── Page body ──────────────────────────────────────────────────── */}
-        <main className="flex-1 max-w-7xl w-full mx-auto px-8 lg:px-10 py-8 sm:py-10 space-y-8">
+        <main className="flex-1 max-w-[1260px] w-full mx-auto px-6 lg:px-8 py-7 space-y-6">
 
           {/* Page title */}
           <div className="flex items-start justify-between">
             <div>
-              <h1 className="text-3xl font-serif font-bold text-[#101828] leading-tight">
-                Platform oversight.
+              <h1 className="text-2xl font-bold text-[#111827] tracking-tight">
+                Platform Governance &amp; Controls
               </h1>
-              <p className="text-sm text-[#64748B] mt-1 max-w-xl">
-                Manage users, permissions, financial operations and platform controls for Insta Intrest.
+              <p className="text-xs text-[#6B7280] mt-1 max-w-xl">
+                Manage clients, deposits, payouts, daily interest rate, UPI QR settings, and live newsroom posts.
               </p>
             </div>
             <button
@@ -723,7 +736,7 @@ export default function SuperAdminWorkspace() {
                     </div>
                     <button
                       onClick={() => { setActiveTab("interest_rate"); setActionSuccess(""); }}
-                      className="btn-emerald text-xs py-2 px-4 w-full mt-1"
+                      className="w-full mt-1 py-2 px-4 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold transition cursor-pointer"
                     >
                       Configure Rate
                     </button>
@@ -1129,7 +1142,7 @@ export default function SuperAdminWorkspace() {
                   <p className="text-[11px] text-[#64748B] mt-1">Default benchmark rate is 0.15% per day.</p>
                 </div>
 
-                <button type="submit" disabled={rateSubmitting} className="btn-emerald py-2.5 px-5 text-xs font-bold">
+                <button type="submit" disabled={rateSubmitting} className="py-2.5 px-5 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold transition cursor-pointer disabled:opacity-50">
                   {rateSubmitting ? "Updating Rate..." : "Save Daily Rate"}
                 </button>
               </form>
@@ -1191,7 +1204,7 @@ export default function SuperAdminWorkspace() {
                   <label className="block text-xs font-semibold text-[#64748B] mb-1">Account Holder Name</label>
                   <input type="text" required value={qrAccountName} onChange={(e) => setQrAccountName(e.target.value)} className={inputCls} />
                 </div>
-                <button type="submit" disabled={qrSubmitting} className="btn-emerald py-2.5 px-5 text-xs font-bold">
+                <button type="submit" disabled={qrSubmitting} className="py-2.5 px-5 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold transition cursor-pointer disabled:opacity-50">
                   {qrSubmitting ? "Saving..." : "Update Official Payment QR"}
                 </button>
               </form>
@@ -1282,7 +1295,7 @@ export default function SuperAdminWorkspace() {
                     className={inputCls}
                   />
                 </div>
-                <button type="submit" disabled={newsSubmitting} className="btn-emerald py-2 px-4 text-xs font-semibold cursor-pointer">
+                <button type="submit" disabled={newsSubmitting} className="py-2.5 px-5 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold transition cursor-pointer disabled:opacity-50">
                   {newsSubmitting ? "Publishing..." : "Publish Article to Feed"}
                 </button>
               </form>

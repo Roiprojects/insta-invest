@@ -26,7 +26,7 @@ export default function AdminSupportPage() {
   const loadTickets = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/superadmin/dashboard-data");
+      const res = await fetch("/api/superadmin/dashboard-data", { cache: "no-store" });
       if (res.ok) {
         const json = await res.json();
         setTickets(json.tickets || []);
@@ -77,10 +77,10 @@ export default function AdminSupportPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-[11px] font-bold text-[#00875F] tracking-wider uppercase">
+          <span className="text-[11px] font-bold text-[#5A298A] tracking-wider uppercase">
             CLIENT SERVICE DESK
           </span>
-          <h1 className="font-editorial text-3xl font-bold text-[#0F172A] mt-0.5">
+          <h1 className="text-2xl font-bold text-[#111827] tracking-tight mt-0.5">
             Support Tickets ({openCount} Open)
           </h1>
           <p className="text-xs text-[#64748B] mt-1">
@@ -118,7 +118,7 @@ export default function AdminSupportPage() {
         <div className="card py-12 text-center text-xs text-[#64748B]">Loading support tickets...</div>
       ) : tickets.length === 0 ? (
         <div className="card py-14 text-center space-y-2">
-          <Headphones className="w-9 h-9 text-[#00875F] mx-auto" />
+          <Headphones className="w-9 h-9 text-[#5A298A] mx-auto" />
           <p className="text-sm font-bold text-[#0F172A]">No Support Tickets</p>
           <p className="text-xs text-[#64748B]">
             Investor support requests submitted from Help &amp; Support will appear here.
@@ -156,7 +156,7 @@ export default function AdminSupportPage() {
                         setReplyTarget(replyTarget === t.id ? null : t.id);
                         setReplyText("");
                       }}
-                      className="btn-emerald px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                      className="px-3.5 py-2 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto cursor-pointer transition"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
                       Reply &amp; Resolve
@@ -192,7 +192,7 @@ export default function AdminSupportPage() {
                         type="button"
                         onClick={() => handleResolve(t.id)}
                         disabled={actionLoading === t.id}
-                        className="btn-emerald px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        className="px-4 py-1.5 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition"
                       >
                         {actionLoading === t.id ? "Resolving..." : "Confirm Resolve"}
                       </button>

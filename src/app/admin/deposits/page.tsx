@@ -15,7 +15,7 @@ export default function AdminDepositsPage() {
   const fetchDeposits = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/deposits");
+      const res = await fetch("/api/admin/deposits", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setDeposits(data.deposits || []);
@@ -91,10 +91,10 @@ export default function AdminDepositsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold tracking-widest uppercase text-[#00875F] mb-1">
+          <p className="text-[11px] font-bold tracking-widest uppercase text-[#5A298A] mb-1">
             PAYMENT OPERATIONS
           </p>
-          <h1 className="font-editorial text-3xl font-bold text-[#0F172A]">
+          <h1 className="text-2xl font-bold text-[#111827] tracking-tight">
             Manual Deposit Verification Queue
           </h1>
           <p className="text-xs text-[#64748B] mt-1">

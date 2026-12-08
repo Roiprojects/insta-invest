@@ -25,7 +25,7 @@ export default function AdminWalletAdjustmentsPage() {
   const fetchUsers = async () => {
     setLoadingUsers(true);
     try {
-      const res = await fetch("/api/superadmin/dashboard-data");
+      const res = await fetch("/api/superadmin/dashboard-data", { cache: "no-store" });
       if (res.ok) {
         const json = await res.json();
         const investorList = (json.users || []).filter((u: UserOption) => u.role === "USER");
@@ -113,10 +113,10 @@ export default function AdminWalletAdjustmentsPage() {
     <div className="space-y-6 max-w-2xl">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <span className="text-[11px] font-bold text-[#00875F] tracking-wider uppercase">
+          <span className="text-[11px] font-bold text-[#5A298A] tracking-wider uppercase">
             LEDGER CONTROL
           </span>
-          <h1 className="font-editorial text-3xl font-bold text-[#0F172A] mt-0.5">
+          <h1 className="text-2xl font-bold text-[#111827] tracking-tight mt-0.5">
             Manual Wallet Adjustments
           </h1>
           <p className="text-xs text-[#64748B] mt-1">
@@ -230,7 +230,7 @@ export default function AdminWalletAdjustmentsPage() {
           <button
             type="submit"
             disabled={submitting || !userId}
-            className="btn-emerald w-full py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full py-3 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition"
           >
             <Sliders className="w-4 h-4" />
             {submitting ? "Posting Ledger Entry..." : `Execute ${type} Adjustment`}

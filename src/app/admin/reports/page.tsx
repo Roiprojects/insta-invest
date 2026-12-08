@@ -11,7 +11,7 @@ export default function AdminReportsPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/superadmin/dashboard-data");
+      const res = await fetch("/api/superadmin/dashboard-data", { cache: "no-store" });
       if (res.ok) setData(await res.json());
     } finally {
       setLoading(false);
@@ -81,10 +81,10 @@ export default function AdminReportsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-[11px] font-bold text-[#00875F] tracking-wider uppercase">
+          <span className="text-[11px] font-bold text-[#5A298A] tracking-wider uppercase">
             FINANCIAL REPORTING
           </span>
-          <h1 className="font-editorial text-3xl font-bold text-[#0F172A] mt-0.5">
+          <h1 className="text-2xl font-bold text-[#111827] tracking-tight mt-0.5">
             Reports &amp; CSV Exports
           </h1>
           <p className="text-xs text-[#64748B] mt-1">
@@ -140,7 +140,7 @@ export default function AdminReportsPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div className="card p-6 flex flex-col justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-[#00875F]">
+            <div className="flex items-center gap-2 text-[#5A298A]">
               <BarChart3 className="w-5 h-5" />
               <h2 className="text-base font-bold text-[#0F172A]">Complete Ledger Export</h2>
             </div>
@@ -150,7 +150,7 @@ export default function AdminReportsPage() {
           </div>
           <button
             onClick={handleExportLedger}
-            className="btn-emerald px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+            className="px-4 py-2.5 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition"
           >
             <Download className="w-4 h-4" />
             Download Ledger CSV
@@ -159,7 +159,7 @@ export default function AdminReportsPage() {
 
         <div className="card p-6 flex flex-col justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-[#00875F]">
+            <div className="flex items-center gap-2 text-[#5A298A]">
               <BarChart3 className="w-5 h-5" />
               <h2 className="text-base font-bold text-[#0F172A]">Account Directory Export</h2>
             </div>
@@ -169,7 +169,7 @@ export default function AdminReportsPage() {
           </div>
           <button
             onClick={handleExportUsers}
-            className="btn-emerald px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+            className="px-4 py-2.5 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition"
           >
             <Download className="w-4 h-4" />
             Download Users CSV

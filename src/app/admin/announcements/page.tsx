@@ -23,7 +23,7 @@ export default function AdminAnnouncementsPage() {
   const loadAnnouncements = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/superadmin/dashboard-data");
+      const res = await fetch("/api/superadmin/dashboard-data", { cache: "no-store" });
       if (res.ok) {
         const json = await res.json();
         setAnnouncements(json.news || []);
@@ -102,10 +102,10 @@ export default function AdminAnnouncementsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-[11px] font-bold text-[#00875F] tracking-wider uppercase">
+          <span className="text-[11px] font-bold text-[#5A298A] tracking-wider uppercase">
             BROADCAST MESSAGING
           </span>
-          <h1 className="font-editorial text-3xl font-bold text-[#0F172A] mt-0.5">
+          <h1 className="text-2xl font-bold text-[#111827] tracking-tight mt-0.5">
             Platform Announcements
           </h1>
           <p className="text-xs text-[#64748B] mt-1">
@@ -142,7 +142,7 @@ export default function AdminAnnouncementsPage() {
       {/* Compose Announcement */}
       <form onSubmit={handleBroadcast} className="card p-6 space-y-4 max-w-2xl">
         <h2 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
-          <Megaphone className="w-4 h-4 text-[#00875F]" />
+          <Megaphone className="w-4 h-4 text-[#5A298A]" />
           Broadcast New Announcement
         </h2>
 
@@ -173,7 +173,7 @@ export default function AdminAnnouncementsPage() {
         <button
           type="submit"
           disabled={submitting}
-          className="btn-emerald px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          className="px-5 py-2.5 rounded-lg bg-[#5A298A] hover:bg-[#491E73] text-white text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50 transition"
         >
           <Send className="w-3.5 h-3.5" />
           {submitting ? "Publishing..." : "Publish & Notify Investors"}
