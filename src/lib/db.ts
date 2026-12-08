@@ -2,7 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import bcrypt from "bcryptjs";
-import { put, list } from "@vercel/blob";
+import { put, list, del } from "@vercel/blob";
 import { prisma } from "./prisma";
 import { LedgerType, RequestStatus, Role } from "@prisma/client";
 
@@ -10,9 +10,8 @@ const DATA_DIR = process.env.VERCEL
   ? path.join(os.tmpdir(), "instaintrest-data")
   : path.join(process.cwd(), ".data");
 const DB_FILE = path.join(DATA_DIR, "db.json");
-const BLOB_KEY = "instaintrest/db.json";
+const BLOB_PREFIX = "instaintrest/state-";
 
-let blobUrlCache: string | null = null;
 let lastCloudFetchAt = 0;
 let inflightLoad: Promise<MockDB> | null = null;
 
@@ -247,8 +246,8 @@ export async function loadDB(): Promise<MockDB> {
     return loadLocalDB();
   }
 
-  // Coalesce parallel calls inside a single request (e.g. Promise.all) within 400ms
-  if (memoryDB && Date.now() - lastCloudFetchAt < 400) {
+  // Coalesce parallel calls inside a single request (e.g. Promise.all) within 250ms
+  if (memoryDB && Date.now() - lastCloudFetchAt < 250) {
     return memoryDB;
   }
 
@@ -258,19 +257,14 @@ export async function loadDB(): Promise<MockDB> {
 
   inflightLoad = (async () => {
     try {
-      let url = blobUrlCache;
-      if (!url) {
-        const res = await list({ prefix: BLOB_KEY, limit: 5 });
-        const exact = res.blobs.find((b) => b.pathname === BLOB_KEY) || res.blobs[0];
-        if (exact) {
-          url = exact.url;
-          blobUrlCache = url;
-        }
-      }
+      const res = await list({ prefix: BLOB_PREFIX });
+      const sorted = [...res.blobs].sort(
+        (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
+      );
+      const latest = sorted[0];
 
-      if (url) {
-        const sep = url.includes("?") ? "&" : "?";
-        const resp = await fetch(`${url}${sep}t=${Date.now()}`, { cache: "no-store" });
+      if (latest) {
+        const resp = await fetch(latest.url, { cache: "no-store" });
         if (resp.ok) {
           const parsed = (await resp.json()) as MockDB;
           memoryDB = normalizeDB(parsed);
@@ -303,15 +297,26 @@ export async function persistDB(): Promise<void> {
   }
 
   try {
-    const res = await put(BLOB_KEY, JSON.stringify(memoryDB), {
+    const key = `${BLOB_PREFIX}${Date.now()}.json`;
+    await put(key, JSON.stringify(memoryDB), {
       access: "public",
-      addRandomSuffix: false,
-      allowOverwrite: true,
+      addRandomSuffix: true,
       contentType: "application/json",
-      cacheControlMaxAge: 0,
     });
-    blobUrlCache = res.url;
     lastCloudFetchAt = Date.now();
+
+    // Prune older snapshots in the background (keep newest 2 so in-flight readers stay safe)
+    list({ prefix: BLOB_PREFIX })
+      .then((res) => {
+        const sorted = [...res.blobs].sort(
+          (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
+        );
+        const stale = sorted.slice(2).map((b) => b.url);
+        if (stale.length > 0) {
+          return del(stale);
+        }
+      })
+      .catch(() => {});
   } catch (e) {
     console.error("Failed to persist DB to Vercel Blob:", e);
   }
